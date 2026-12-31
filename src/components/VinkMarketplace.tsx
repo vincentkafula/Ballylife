@@ -683,7 +683,7 @@ function HomeView({ categories, products, onCategory, onProduct, onCart, wishlis
             <div ref={brandsSlide.ref} className="flex items-center gap-8 overflow-x-auto scroll-smooth px-8 divide-x divide-gray-100" style={{ scrollbarWidth: "none" }}>
               {brands.map((b) => (
                 <span key={b} className="shrink-0 font-serif text-xl text-gray-700 hover:text-[#17633D] transition-colors whitespace-nowrap cursor-default pl-8 first:pl-0" style={{ fontWeight: 700 }}>
-                  {b}
+                  {b.trim().toLowerCase() === "ballylife" ? <BrandLogo className="h-10 sm:h-12 w-auto" /> : b}
                 </span>
               ))}
             </div>
@@ -2624,9 +2624,9 @@ export function VinkMarketplace({ initialAction, initialProductId }: VinkMarketp
       <header className="flex flex-wrap sm:flex-nowrap items-center gap-x-2 gap-y-2 sm:gap-4 px-3 sm:px-4 py-2 flex-shrink-0 z-20" style={{ background: "#1E7B4D" }}>
         <button
           onClick={() => { setView("home"); }}
-          className="flex items-center px-2 py-1 rounded shrink-0 hover:opacity-90 transition-opacity order-1 sm:order-none"
+          className="flex items-center py-1 rounded shrink-0 hover:opacity-90 transition-opacity order-1 sm:order-none"
         >
-          <BrandLogo className="h-11 sm:h-12 lg:h-16 w-auto shrink-0" />
+          <BrandLogo className="h-11 sm:h-9 md:h-10 lg:h-14 xl:h-16 w-auto shrink-0" />
         </button>
 
         <div className="relative shrink-0 order-4 basis-full sm:basis-auto sm:order-none" ref={countryMenuRef}>
