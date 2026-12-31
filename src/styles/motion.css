@@ -1,0 +1,214 @@
+/* ─── Ballylife motion system ────────────────────────────────────────────────
+   One easing family, three speeds, transform/opacity/clip-path only (no layout
+   properties), so everything runs on the compositor and nothing shifts.
+
+   - src/motion/motion.ts adds `html.motion` only when the visitor has NOT asked
+     for reduced motion. Every rule that hides or moves something is scoped to
+     it, so with reduced motion (or no JavaScript) the site is simply static.
+   - Reveals use the independent `translate`/`scale` properties, leaving
+     `transform` free for hover and tilt.
+   - Pointer effects sit behind (hover: hover) and never run on touch screens. */
+
+:root {
+  --ease-lux: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-cine: cubic-bezier(0.77, 0, 0.18, 1);
+  --t-fast: 180ms;
+  --t-mid: 420ms;
+  --t-slow: 900ms;
+  --gold: #D4A54A;
+  --gold-light: #F0C878;
+}
+
+/* The category strip already asked for this class; it was never defined, so
+   desktop browsers drew a grey scroll bar under the menu. */
+.scrollbar-none { scrollbar-width: none; }
+.scrollbar-none::-webkit-scrollbar { display: none; }
+
+/* ── Scroll reveals ─────────────────────────────────────────────────────── */
+html.motion [data-reveal]:not([data-shown]) { opacity: 0; }
+html.motion [data-reveal][data-shown] {
+  animation: bl-rise var(--t-slow) var(--ease-lux) backwards;
+  animation-delay: var(--d, 0ms);
+}
+html.motion [data-reveal="card"][data-shown] { animation-name: bl-card; animation-duration: 600ms; }
+html.motion [data-reveal="left"][data-shown] { animation-name: bl-left; }
+html.motion [data-reveal="right"][data-shown] { animation-name: bl-right; }
+html.motion [data-reveal="curtain"][data-shown] { animation: bl-curtain 1100ms var(--ease-cine) backwards; }
+@keyframes bl-rise { from { opacity: 0; translate: 0 28px; } }
+@keyframes bl-card { from { opacity: 0; translate: 0 32px; scale: 0.965; } }
+@keyframes bl-left { from { opacity: 0; translate: -36px 0; } }
+@keyframes bl-right { from { opacity: 0; translate: 36px 0; } }
+@keyframes bl-curtain { from { opacity: 0.2; clip-path: inset(0 0 100% 0 round 16px); } to { opacity: 1; clip-path: inset(0 0 0 0 round 16px); } }
+@media (max-width: 640px) {
+  @keyframes bl-rise { from { opacity: 0; translate: 0 16px; } }
+  @keyframes bl-card { from { opacity: 0; translate: 0 18px; } }
+  @keyframes bl-left { from { opacity: 0; translate: 0 16px; } }
+  @keyframes bl-right { from { opacity: 0; translate: 0 16px; } }
+}
+@media print { html.motion [data-reveal]:not([data-shown]) { opacity: 1; } }
+
+/* ── Page transitions ───────────────────────────────────────────────────── */
+html.motion .bl-page { animation: bl-page 620ms var(--ease-lux) backwards; }
+@keyframes bl-page { from { opacity: 0; translate: 0 14px; } }
+.bl-sweep { display: none; }
+html.motion .bl-sweep {
+  display: block; position: absolute; left: 0; right: 0; top: 0; height: 2px; z-index: 30; pointer-events: none;
+  background: linear-gradient(90deg, transparent, var(--gold) 40%, #FFF3C9 70%, var(--gold));
+  transform-origin: left; animation: bl-sweep 900ms var(--ease-cine) both;
+}
+@keyframes bl-sweep { 0% { transform: scaleX(0); opacity: 1; } 65% { transform: scaleX(1); opacity: 1; } 100% { transform: scaleX(1); opacity: 0; } }
+
+/* ── Text reveal (one mask per word) ────────────────────────────────────── */
+.bl-w { display: inline-block; }
+html.motion .bl-words .bl-w {
+  animation: bl-word 850ms var(--ease-lux) backwards;
+  animation-delay: calc(var(--wd, 0ms) + var(--i) * 45ms);
+}
+html.motion [data-reveal]:not([data-shown]) .bl-w { animation: none; }
+@keyframes bl-word { from { opacity: 0; transform: translateY(0.7em) rotate(2.5deg); } }
+
+/* ── Hero ───────────────────────────────────────────────────────────────── */
+.bl-hero { isolation: isolate; }
+.bl-slide { position: absolute; inset: 0; z-index: 1; background: #fff; }
+.bl-slide.is-leaving { z-index: 0; pointer-events: none; }
+html.motion .bl-slide.is-leaving { animation: bl-slide-out 1000ms var(--ease-cine) forwards; }
+html.motion .bl-slide.is-leaving * { animation: none !important; }
+html.motion .bl-slide.is-entering { animation: bl-slide-in 1000ms var(--ease-cine) backwards; }
+@keyframes bl-slide-in { from { clip-path: inset(0 0 0 100%); } to { clip-path: inset(0 0 0 0); } }
+@keyframes bl-slide-out { to { translate: -9% 0; filter: brightness(0.82); } }
+html.motion .bl-slide.is-entering { --hd: 380ms; }
+html.motion .bl-kenburns { animation: bl-kenburns 9s cubic-bezier(0.2, 0.6, 0.3, 1) backwards; will-change: transform; }
+@keyframes bl-kenburns { from { transform: scale(1.1) translate3d(1.2%, 0, 0); } }
+html.motion .bl-line { animation: bl-rise 800ms var(--ease-lux) backwards; animation-delay: calc(var(--hd, 80ms) + var(--n, 0) * 90ms); }
+html.motion .bl-hero-photo { animation: bl-photo 1200ms var(--ease-lux) backwards; animation-delay: var(--hd, 0ms); }
+@keyframes bl-photo { from { opacity: 0.15; scale: 1.07; clip-path: inset(9% 9% 9% 9% round 18px); } to { clip-path: inset(0 0 0 0 round 8px); } }
+.bl-aurora { position: absolute; inset: -30%; z-index: -1; pointer-events: none;
+  background:
+    radial-gradient(38% 42% at 24% 34%, rgba(212, 165, 74, 0.20), transparent 70%),
+    radial-gradient(40% 46% at 70% 72%, rgba(30, 123, 77, 0.15), transparent 70%); }
+html.motion .bl-aurora { animation: bl-aurora 18s ease-in-out infinite alternate; }
+@keyframes bl-aurora { from { transform: translate3d(-4%, -3%, 0) scale(1); } to { transform: translate3d(5%, 4%, 0) scale(1.14); } }
+.bl-dot { position: relative; overflow: hidden; }
+.bl-dot > i { position: absolute; inset: 0; border-radius: inherit; background: #1E7B4D; }
+html.motion .bl-dot > i { transform-origin: left; animation: bl-fill 6s linear both; }
+.bl-hero[data-paused="true"] .bl-dot > i { animation-play-state: paused; }
+@keyframes bl-fill { from { transform: scaleX(0); } }
+
+/* ── Buttons: light sweep, press, magnetic pull (--mx/--my from motion.ts) ─ */
+.bl-btn { position: relative; overflow: hidden; translate: var(--mx, 0) var(--my, 0);
+  transition: translate 420ms var(--ease-lux), scale var(--t-fast) var(--ease-lux), box-shadow var(--t-mid) var(--ease-lux), background-color var(--t-fast) ease, filter var(--t-fast) ease; }
+.bl-btn::after { content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(105deg, transparent 35%, rgba(255, 255, 255, 0.42) 50%, transparent 65%); transform: translateX(-110%); }
+html.motion .bl-btn:not(:disabled):active { scale: 0.965; }
+@media (hover: hover) {
+  .bl-btn:not(:disabled):hover { box-shadow: 0 10px 24px -10px rgba(20, 17, 13, 0.45); }
+  html.motion .bl-btn:not(:disabled):hover::after { transform: translateX(110%); transition: transform 750ms var(--ease-lux); }
+}
+.bl-btn svg { transition: transform var(--t-mid) var(--ease-lux); }
+
+/* ── Cards: lift, 3D tilt and a soft highlight under the pointer ────────── */
+.bl-card { position: relative; transition: transform 380ms var(--ease-lux), box-shadow 380ms var(--ease-lux), border-color 380ms ease; }
+@media (hover: hover) {
+  html.motion .bl-card:hover {
+    transform: perspective(900px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) translateY(-5px);
+    box-shadow: 0 22px 40px -22px rgba(20, 17, 13, 0.38), 0 0 0 1px rgba(212, 165, 74, 0.35);
+    z-index: 2;
+  }
+  .bl-card::before { content: ""; position: absolute; inset: 0; z-index: 3; pointer-events: none; opacity: 0; border-radius: inherit; transition: opacity 380ms ease;
+    background: radial-gradient(220px circle at var(--px, 50%) var(--py, 50%), rgba(255, 236, 184, 0.34), transparent 70%); mix-blend-mode: soft-light; }
+  html.motion .bl-card:hover::before { opacity: 1; }
+  .bl-zoom img { transition: scale 900ms var(--ease-lux), opacity 380ms ease; }
+  html.motion .bl-card:hover .bl-zoom img { scale: 1.06; }
+  html.motion .bl-lift { transition: transform 380ms var(--ease-lux), box-shadow 380ms var(--ease-lux), border-color 380ms ease; }
+  html.motion .bl-lift:hover { transform: translateY(-3px); box-shadow: 0 16px 30px -20px rgba(20, 17, 13, 0.4); border-color: rgba(212, 165, 74, 0.5); }
+  .bl-icon { transition: transform 520ms var(--ease-lux), background-color 380ms ease; }
+  html.motion .bl-lift:hover .bl-icon { transform: scale(1.1) rotate(-6deg); }
+  html.motion .bl-btn:hover svg:last-child:not(:first-child) { transform: translateX(3px); }
+}
+
+/* ── Header, menus, navigation ──────────────────────────────────────────── */
+.bl-logo { position: relative; display: inline-block; transition: scale var(--t-mid) var(--ease-lux); }
+.bl-logo::after { content: ""; position: absolute; inset: 0; pointer-events: none; opacity: 0;
+  -webkit-mask: var(--logo) center / 100% 100% no-repeat; mask: var(--logo) center / 100% 100% no-repeat;
+  background: linear-gradient(105deg, transparent 40%, rgba(255, 255, 255, 0.85) 50%, transparent 60%) 130% 0 / 260% 100% no-repeat; }
+html.motion .bl-logo::after { animation: bl-glint 1500ms 700ms var(--ease-lux); }
+@keyframes bl-glint { from { opacity: 1; background-position: 130% 0; } to { opacity: 1; background-position: -30% 0; } }
+@media (hover: hover) {
+  html.motion button:hover > .bl-logo { scale: 1.02; }
+  html.motion button:hover > .bl-logo::after { animation: bl-glint-hover 1200ms var(--ease-lux); }
+}
+@keyframes bl-glint-hover { from { opacity: 1; background-position: 130% 0; } to { opacity: 1; background-position: -30% 0; } }
+html.motion .bl-header > * { animation: bl-drop 700ms var(--ease-lux) backwards; }
+html.motion .bl-header > *:nth-child(2) { animation-delay: 70ms; }
+html.motion .bl-header > *:nth-child(3) { animation-delay: 140ms; }
+html.motion .bl-header > *:nth-child(4) { animation-delay: 210ms; }
+@keyframes bl-drop { from { opacity: 0; translate: 0 -12px; } }
+.bl-search { transition: box-shadow var(--t-mid) var(--ease-lux); border-radius: 4px; }
+.bl-search:focus-within { box-shadow: 0 0 0 3px rgba(212, 165, 74, 0.55), 0 12px 28px -14px rgba(0, 0, 0, 0.5); }
+
+.bl-strip { position: relative; }
+.bl-strip > button { position: relative; padding-block: 2px; }
+.bl-strip > button::after { content: ""; position: absolute; left: 0; right: 0; bottom: -2px; height: 1.5px; background: rgba(255, 255, 255, 0.55); transform: scaleX(0); transform-origin: right; transition: transform var(--t-mid) var(--ease-lux); }
+@media (hover: hover) { .bl-strip > button:not([aria-current]):hover::after { transform: scaleX(1); transform-origin: left; } }
+.bl-indicator { position: absolute; left: 0; bottom: 3px; width: 100px; height: 2px; border-radius: 2px; pointer-events: none; opacity: 0;
+  background: linear-gradient(90deg, var(--gold), var(--gold-light)); transform-origin: left;
+  transition: transform 560ms var(--ease-lux), opacity 300ms ease; }
+
+.bl-menu { transform-origin: top left; }
+html.motion .bl-menu { transform: translateY(-8px) scale(0.985); transition: opacity 260ms ease, visibility 260ms, transform 380ms var(--ease-lux); }
+html.motion .group:hover > .bl-menu, html.motion .group\/new:hover > .bl-menu { transform: none; }
+html.motion .bl-pop { animation: bl-pop 340ms var(--ease-lux) backwards; transform-origin: top left; }
+@keyframes bl-pop { from { opacity: 0; transform: translateY(-8px) scale(0.98); } }
+html.motion .bl-pop > button { animation: bl-rise-sm 360ms var(--ease-lux) backwards; animation-delay: calc(sibling-index() * 25ms); }
+@keyframes bl-rise-sm { from { opacity: 0; translate: 0 6px; } }
+
+/* ── Feedback: cart, wishlist ───────────────────────────────────────────── */
+html.motion .bl-bump { display: inline-block; animation: bl-bump 520ms var(--ease-lux); }
+@keyframes bl-bump { 0% { transform: scale(1); } 35% { transform: scale(1.5); } 100% { transform: scale(1); } }
+html.motion .bl-heart-on { animation: bl-bump 480ms var(--ease-lux); }
+.bl-fly { position: fixed; z-index: 200; pointer-events: none; border-radius: 12px; object-fit: contain; background: #fff; box-shadow: 0 18px 40px -12px rgba(0, 0, 0, 0.4); }
+html.motion .bl-check { animation: bl-check 700ms 120ms var(--ease-lux) backwards; }
+@keyframes bl-check { from { opacity: 0; transform: scale(0.6); } }
+
+/* ── Dialogs and floating notices ───────────────────────────────────────── */
+html.motion .bl-overlay { animation: bl-fade 260ms ease backwards; }
+html.motion .bl-dialog { animation: bl-dialog 480ms var(--ease-lux) backwards; }
+html.motion .bl-float { animation: bl-float 700ms 500ms var(--ease-lux) backwards; }
+@keyframes bl-fade { from { opacity: 0; } }
+@keyframes bl-dialog { from { opacity: 0; translate: 0 22px; scale: 0.97; } }
+@keyframes bl-float { from { opacity: 0; translate: 0 26px; } }
+@media (min-width: 640px) { .bl-float-center { --fx: -50%; } }
+/* Tailwind centres this one with translate, so animate from that. */
+html.motion .bl-float-center { animation: bl-float-center 700ms 500ms var(--ease-lux) backwards; }
+@keyframes bl-float-center { from { opacity: 0; translate: var(--fx, 0) 26px; } }
+
+/* ── Banners ────────────────────────────────────────────────────────────── */
+html.motion .bl-streak { animation: bl-streak 7s ease-in-out infinite alternate; animation-delay: calc(var(--i) * -1.1s); }
+@keyframes bl-streak { from { translate: -14% 0; } to { translate: 18% 0; } }
+html.motion .bl-drift { animation: bl-drift 14s ease-in-out infinite alternate; }
+@keyframes bl-drift { to { translate: -40px -34px; scale: 1.25; } }
+.bl-goldtext { background: linear-gradient(100deg, #D4A54A 0%, #F0C878 30%, #FFF1C4 50%, #F0C878 70%, #D4A54A 100%) 0 0 / 220% 100%; -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; }
+html.motion .bl-goldtext { animation: bl-goldtext 7s ease-in-out infinite alternate; }
+@keyframes bl-goldtext { to { background-position: 100% 0; } }
+.bl-spot { position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity 500ms ease; background: radial-gradient(340px circle at var(--px, 50%) var(--py, 50%), rgba(212, 165, 74, 0.20), transparent 70%); }
+@media (hover: hover) { html.motion [data-pointer]:hover > .bl-spot { opacity: 1; } }
+
+/* ── Loading ────────────────────────────────────────────────────────────── */
+.bl-skel { position: relative; overflow: hidden; background: #ECEEF1; border-radius: 6px; }
+.bl-skel::after { content: ""; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 25%, rgba(255, 255, 255, 0.75) 50%, transparent 75%); transform: translateX(-100%); }
+html.motion .bl-skel::after { animation: bl-shimmer 1.5s ease-in-out infinite; }
+@keyframes bl-shimmer { to { transform: translateX(100%); } }
+.bl-splash { position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; gap: 22px; background: #1E7B4D; }
+.bl-splash > i { display: block; width: 150px; height: 2px; border-radius: 2px; background: linear-gradient(90deg, var(--gold), #FFF3C9); }
+html.motion .bl-splash > i { transform-origin: left; animation: bl-sweep 1.3s var(--ease-cine) infinite; }
+
+/* Off-screen loops cost battery: motion.ts pauses anything marked data-loop. */
+[data-loop="off"], [data-loop="off"] * { animation-play-state: paused !important; }
+
+@media (hover: none), (max-width: 640px) {
+  /* Phones: keep the entrances, drop the endless background loops. */
+  html.motion .bl-aurora, html.motion .bl-drift, html.motion .bl-streak { animation: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bl-btn, .bl-card, .bl-indicator, .bl-logo { transition: none; }
+}

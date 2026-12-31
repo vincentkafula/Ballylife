@@ -2,6 +2,7 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import "./styles/index.css";
 import App from "./App";
+import { initMotion } from "./motion/motion";
 import { initCurrency } from "./services/currencyStore";
 import { registerSW } from "virtual:pwa-register";
 
@@ -41,6 +42,7 @@ const root = document.getElementById("root");
 if (!root) throw new Error("No #root element found in index.html");
 
 initCurrency();
+initMotion();
 
 createRoot(root).render(
   <StrictMode>

@@ -1,4 +1,5 @@
-import { useRef, type RefObject } from "react";
+import { withPageMotion } from "../motion/motion";
+import { useMemo, useRef, type RefObject } from "react";
 
 // Shared wrapper for every standalone footer page (Contact, Terms,
 // Privacy, Returns, etc.) rendered via an iframe. Previously each page
@@ -17,6 +18,7 @@ export function PolicyPageFrame({
   onBack: () => void;
 }) {
   const iframeRef: RefObject<HTMLIFrameElement> = useRef(null);
+  const doc = useMemo(() => withPageMotion(srcDoc), [srcDoc]);
 
   return (
     <div className="flex-1 flex flex-col min-h-0 bg-white">
@@ -34,7 +36,7 @@ export function PolicyPageFrame({
       <iframe
         ref={iframeRef}
         title={title}
-        srcDoc={srcDoc}
+        srcDoc={doc}
         className="flex-1 w-full border-0"
         style={{ minHeight: 0 }}
       />

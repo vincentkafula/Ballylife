@@ -81,7 +81,7 @@ const APP_BADGES = [
 
 function LinkColumn({ title, links, onLinkClick }: { title: string; links: string[]; onLinkClick: (label: string) => void }) {
   return (
-    <div>
+    <div data-reveal="">
       <p style={{ color: HEADING, fontSize: 16, fontFamily: "'Fraunces', serif", fontWeight: 600, marginBottom: 14 }}>{title}</p>
       <ul style={{ listStyle: "none", margin: 0, padding: 0, display: "flex", flexDirection: "column", gap: 11 }}>
         {links.map((l) => (
@@ -123,7 +123,7 @@ export function Footer({ onLinkClick }: { onLinkClick?: (label: string) => void 
         </div>
 
         {/* Apps + social */}
-        <div style={{ display: "flex", flexWrap: "wrap", gap: "32px 64px", marginBottom: 32 }}>
+        <div data-reveal="" style={{ display: "flex", flexWrap: "wrap", gap: "32px 64px", marginBottom: 32 }}>
           <div>
             <p style={{ color: HEADING, fontSize: 16, fontFamily: "'Fraunces', serif", fontWeight: 600, marginBottom: 14 }}>Download Our Apps</p>
             <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>

@@ -3,6 +3,9 @@ import logo1x from "../imports/ballylife-logo-1x.png";
 import logo2x from "../imports/ballylife-logo-2x.png";
 import logo3x from "../imports/ballylife-logo-3x.png";
 
+/** Used as a mask for the light glint in motion/Motion.tsx. */
+export const brandLogoMask = logo2x;
+
 /**
  * The Ballylife logo as a transparent PNG, so only the page's own background
  * shows behind it. Three pre-sized files (76/152/228 px tall: the wide all-gold

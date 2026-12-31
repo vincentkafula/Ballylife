@@ -1,3 +1,4 @@
+import { withPageMotion } from "../motion/motion";
 import { useRef } from "react";
 
 // No <script> needed -- this page is storytelling content, not an
@@ -211,6 +212,8 @@ const ABOUT_PAGE_HTML = String.raw`<!DOCTYPE html>
 </body>
 </html>`;
 
+const ABOUT_WITH_MOTION = withPageMotion(ABOUT_PAGE_HTML);
+
 export function AboutUsPage({ onBack, onContact }: { onBack: () => void; onContact: () => void }) {
   const iframeRef = useRef<HTMLIFrameElement>(null);
 
@@ -227,7 +230,7 @@ export function AboutUsPage({ onBack, onContact }: { onBack: () => void; onConta
       <iframe
         ref={iframeRef}
         title="About Ballylife"
-        srcDoc={ABOUT_PAGE_HTML}
+        srcDoc={ABOUT_WITH_MOTION}
         className="flex-1 w-full border-0"
         style={{ minHeight: 0 }}
         onLoad={() => {

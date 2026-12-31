@@ -23,7 +23,7 @@ export function CookieConsent() {
   const choose = (v: "all" | "essential") => { setConsent(v); setOpen(false); };
   return (
     <div role="dialog" aria-label="Cookie settings"
-      className="fixed bottom-20 sm:bottom-4 left-3 right-3 sm:left-1/2 sm:right-auto sm:-translate-x-1/2 sm:w-[560px] z-[95] bg-white rounded-2xl shadow-xl border border-gray-100 p-4 text-sm">
+      className="bl-float-center fixed bottom-20 sm:bottom-4 left-3 right-3 sm:left-1/2 sm:right-auto sm:-translate-x-1/2 sm:w-[560px] z-[95] bg-white rounded-2xl shadow-xl border border-gray-100 p-4 text-sm">
       <p className="text-gray-700">
         🍪 We use essential cookies to run Ballylife. With your permission we also use advertising cookies (TikTok) to measure our ads and show you relevant offers.{" "}
         <a href="/privacy-policy#cookies" className="text-[#1E7B4D] underline">Privacy Policy</a>

@@ -1,10 +1,12 @@
-import { useState, useEffect, useCallback, useRef, Fragment, lazy, Suspense, type ReactNode, type CSSProperties } from "react";
+import { useState, useEffect, useLayoutEffect, useCallback, useRef, Fragment, lazy, Suspense, type ReactNode, type CSSProperties } from "react";
 import { useNavigate, useLocation, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { ApiConnectionError } from "../services/marketplaceApi";
 import { pathForView, viewForPath, TITLE_FOR_VIEW, setPageMeta, type MarketplaceView } from "../services/routes";
 import { track, ttProduct } from "../services/tracking";
 import { BrandLogo } from "./BrandLogo";
+import { NavIndicator, ProductGridSkeleton, ShiningLogo, Words } from "../motion/Motion";
+import { flyToCart, motionOK } from "../motion/motion";
 import businessBoardroomAd from "../imports/business-boardroom-ad.jpg";
 import {
   Search, ShoppingCart, Heart, Star, ChevronRight, ArrowLeft,
@@ -277,23 +279,24 @@ function Stars({ rating, size = 13 }: { rating: number; size?: number }) {
 // the box height would have made the old paddings/gaps overflow it.
 function PromoBanner({ onShop }: { onShop: () => void }) {
   return (
-    <div className="col-span-full relative overflow-hidden rounded-2xl" style={{ background: "linear-gradient(135deg,#0B1A3D 0%,#16336B 55%,#0B1A3D 100%)", aspectRatio: "2164 / 363", containerType: "inline-size" } as CSSProperties}>
+    <div data-reveal="curtain" data-loop="" className="col-span-full relative overflow-hidden rounded-2xl" style={{ background: "linear-gradient(135deg,#0B1A3D 0%,#16336B 55%,#0B1A3D 100%)", aspectRatio: "2164 / 363", containerType: "inline-size" } as CSSProperties}>
       {/* Diagonal motion lines -- suggests speed, fitting the delivery
           theme, and replaces the old repeated ghost "B" pattern which
           read as clutter ("BBBB") rather than texture. */}
       <div className="absolute inset-0 pointer-events-none select-none overflow-hidden opacity-[0.08]">
         {Array.from({ length: 6 }).map((_, i) => (
-          <div key={i} style={{
+          <div key={i} className="bl-streak" style={{
+            "--i": i,
             position: "absolute", top: `${i * 22 - 15}%`, left: `${i * 14}%`,
             width: "70%", height: "3px", background: "linear-gradient(90deg, transparent, #FF7A50, transparent)",
             transform: "rotate(-18deg)",
-          }} />
+          } as CSSProperties} />
         ))}
       </div>
       {/* Coral accent glow, bottom-left -- distinct from the gold used on
           the other two banners, so all three read as their own thing
           rather than the same palette reskinned. */}
-      <div className="absolute -bottom-1/2 -left-[5%] rounded-full pointer-events-none" style={{ width: "24cqw", height: "24cqw", background: "radial-gradient(circle, rgba(255,122,80,0.22), transparent 70%)" }} />
+      <div className="bl-drift absolute -bottom-1/2 -left-[5%] rounded-full pointer-events-none" style={{ width: "24cqw", height: "24cqw", background: "radial-gradient(circle, rgba(255,122,80,0.22), transparent 70%)" }} />
 
       <div className="relative h-full flex items-center gap-[2.5%] px-[3%]">
         {/* Logo mark */}
@@ -314,7 +317,7 @@ function PromoBanner({ onShop }: { onShop: () => void }) {
               Ran out? Ran late? Ran out of excuses. We'll have it at your door before the kettle boils.
             </p>
           </div>
-          <button onClick={onShop} className="shrink-0 rounded-full font-black tracking-wide transition-transform hover:scale-[1.03] whitespace-nowrap"
+          <button onClick={onShop} data-magnetic="" className="bl-btn shrink-0 rounded-full font-black tracking-wide whitespace-nowrap"
             style={{ background: "linear-gradient(135deg,#FF8C5A,#E8562E)", color: "#0B1A3D", padding: "clamp(4px,1cqw,11px) clamp(12px,2.4cqw,26px)", fontSize: "clamp(8px,1.15cqw,13px)" }}>
             SHOP NOW
           </button>
@@ -352,14 +355,14 @@ function ProductCard({ p, onView, onCart, wishlistIds, onWishlist }: {
   const sold = Number(p.totalSold) || 0;
 
   return (
-    <div className="bg-white rounded-lg overflow-hidden border border-gray-200/80 hover:border-gray-300 hover:shadow-lg transition-all duration-200 group flex flex-col h-full">
+    <div data-reveal="card" data-tilt="" data-product="" className="bl-card bg-white rounded-lg overflow-hidden border border-gray-200/80 group flex flex-col h-full">
       {/* Square photo filling a white tile, like the big dropship catalogues; the
           second photo shows on hover so shoppers see another angle at a glance. */}
-      <div className="relative cursor-pointer bg-white aspect-square overflow-hidden" onClick={onView}>
+      <div className="bl-zoom relative cursor-pointer bg-white aspect-square overflow-hidden" onClick={onView}>
         {photos[0] ? (
           <>
-            <ProductPhoto src={photos[0]} alt={p.name as string} className={`transition-opacity duration-300 ${photos[1] ? "group-hover:opacity-0" : "group-hover:scale-[1.03] transition-transform"}`} />
-            {photos[1] && <ProductPhoto src={photos[1]} alt="" className="opacity-0 group-hover:opacity-100 transition-opacity duration-300" />}
+            <ProductPhoto src={photos[0]} alt={p.name as string} className={photos[1] ? "group-hover:opacity-0" : ""} />
+            {photos[1] && <ProductPhoto src={photos[1]} alt="" className="opacity-0 group-hover:opacity-100" />}
           </>
         ) : (
           <div className="absolute inset-0 flex items-center justify-center"
@@ -380,7 +383,7 @@ function ProductCard({ p, onView, onCart, wishlistIds, onWishlist }: {
         {soldOut && <div className="absolute inset-x-0 bottom-0 bg-black/55 text-white text-[11px] font-semibold text-center py-1">Sold out</div>}
         <button onClick={e => { e.stopPropagation(); onWishlist(); }} aria-label={inWishlist ? "Remove from wishlist" : "Save to wishlist"}
           className="absolute top-2 right-2 w-8 h-8 bg-white/90 rounded-full shadow-sm flex items-center justify-center hover:scale-110 transition-transform">
-          <Heart className={`w-4 h-4 ${inWishlist ? "fill-red-500 text-red-500" : "text-gray-400"}`} />
+          <Heart className={`w-4 h-4 ${inWishlist ? "bl-heart-on fill-red-500 text-red-500" : "text-gray-400"}`} />
         </button>
       </div>
 
@@ -402,7 +405,7 @@ function ProductCard({ p, onView, onCart, wishlistIds, onWishlist }: {
 
       <div className="px-3 pb-3">
         <button onClick={e => { e.stopPropagation(); onCart(); }} disabled={soldOut}
-          className="w-full py-2 rounded-md text-xs font-semibold text-white flex items-center justify-center gap-1.5 transition-colors bg-[#1E7B4D] hover:bg-[#17633D] disabled:bg-gray-300 disabled:cursor-not-allowed">
+          className="bl-btn w-full py-2 rounded-md text-xs font-semibold text-white flex items-center justify-center gap-1.5 bg-[#1E7B4D] hover:bg-[#17633D] disabled:bg-gray-300 disabled:cursor-not-allowed">
           <ShoppingCart className="w-3.5 h-3.5" />{soldOut ? "Sold out" : "Add to Cart"}
         </button>
       </div>
@@ -438,7 +441,7 @@ function HomeProductCard({ p, onView, onCart }: { p: R; onView: () => void; onCa
     ? Math.round((1 - Number(p.price) / Number(p.compareAtPrice)) * 100) : 0;
   const imgs = p.images as string[];
   return (
-    <div className="bg-white rounded-lg border border-gray-200 flex flex-col cursor-pointer hover:shadow-md transition-shadow min-w-[160px] max-w-[190px] flex-shrink-0 overflow-hidden">
+    <div data-product="" className="bl-lift bg-white rounded-lg border border-gray-200 flex flex-col cursor-pointer min-w-[160px] max-w-[190px] flex-shrink-0 overflow-hidden">
       <div className="relative bg-[#FAFAF9]" style={{ aspectRatio: "3 / 4" }} onClick={onView}>
         <div className="absolute inset-0 flex items-center justify-center text-6xl p-5"
           style={{ background: `linear-gradient(160deg,${productColors(imgs, "#f5f5f5", "#e8e8e8").join(",")})` }}>
@@ -520,102 +523,132 @@ function isHeroReady(p: R): boolean {
   return p.status !== "inactive" && Number(p.stock ?? 0) > 0 && productPhotos(p.images).length > 0;
 }
 
+type HeroSlide = { key: string; product?: R; ad?: AdSlide };
+
 function HeroProductSlider({ products, onView, onCart, adSlides = [] }: { products: R[]; onView: (p: R) => void; onCart: (p: R) => void; adSlides?: AdSlide[] }) {
   const [index, setIndex] = useState(0);
   const [paused, setPaused] = useState(false);
+  const [leaving, setLeaving] = useState<HeroSlide | null>(null);
   // Products first (only real, in-stock, photographed ones, straight from
   // the live catalogue), then any banner slides, 6 slides in total.
-  const items = products.filter(isHeroReady).slice(0, Math.max(0, 6 - adSlides.length));
-  const totalSlides = items.length + adSlides.length;
-  const adSlide = index >= items.length ? adSlides[index - items.length] : undefined;
+  const slides: HeroSlide[] = [
+    ...products.filter(isHeroReady).slice(0, Math.max(0, 6 - adSlides.length)).map(p => ({ key: `p-${String(p.id)}`, product: p })),
+    ...adSlides.map((ad, i) => ({ key: `ad-${i}`, ad })),
+  ];
+  const total = slides.length;
+  const current: HeroSlide | undefined = slides[index] ?? slides[0];
+  const currentKey = current?.key;
 
-  useEffect(() => {
-    if (paused || totalSlides < 2) return;
-    const id = setInterval(() => setIndex(i => (i + 1) % totalSlides), 6000);
-    return () => clearInterval(id);
-  }, [totalSlides, paused]);
-  useEffect(() => { if (index >= totalSlides) setIndex(0); }, [index, totalSlides]);
+  // Keep the outgoing slide underneath while the new one wipes in over it.
+  const shown = useRef<HeroSlide | null>(null);
+  useLayoutEffect(() => {
+    const before = shown.current;
+    shown.current = current ?? null;
+    if (!before || before.key === currentKey || !motionOK()) return;
+    setLeaving(before);
+    const id = setTimeout(() => setLeaving(null), 1050);
+    return () => clearTimeout(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currentKey]);
+  useEffect(() => { if (index >= total) setIndex(0); }, [index, total]);
 
-  if (totalSlides === 0) return null;
-  const go = (i: number) => setIndex((i + totalSlides) % totalSlides);
-  const pauseProps = {
-    onMouseEnter: () => setPaused(true), onMouseLeave: () => setPaused(false),
-    onTouchStart: () => setPaused(true), onTouchEnd: () => setPaused(false),
-  };
-  const arrows = totalSlides > 1 && (
-    <>
-      <button onClick={() => go(index - 1)} aria-label="Previous slide"
-        className="absolute left-2 top-1/2 -translate-y-1/2 z-10 w-9 h-9 rounded-full bg-white/90 hover:bg-white flex items-center justify-center shadow-md transition-colors">
-        <ChevronRight className="w-4 h-4 rotate-180 text-gray-800" />
-      </button>
-      <button onClick={() => go(index + 1)} aria-label="Next slide"
-        className="absolute right-2 top-1/2 -translate-y-1/2 z-10 w-9 h-9 rounded-full bg-white/90 hover:bg-white flex items-center justify-center shadow-md transition-colors">
-        <ChevronRight className="w-4 h-4 text-gray-800" />
-      </button>
-    </>
-  );
-  const dots = totalSlides > 1 && (
-    <div className="absolute bottom-3 left-1/2 -translate-x-1/2 flex gap-1.5 z-10">
-      {Array.from({ length: totalSlides }).map((_, i) => (
-        <button key={i} onClick={() => go(i)} aria-label={`Slide ${i + 1}`} aria-current={index === i}
-          className="h-2 rounded-full transition-all" style={{ width: index === i ? 20 : 8, background: index === i ? "#1E7B4D" : "rgba(20,17,13,0.25)" }} />
-      ))}
-    </div>
-  );
-
-  if (adSlide) {
-    return (
-      <div className="flex-1 relative overflow-hidden rounded-xl h-[340px] sm:h-[400px] bg-white" {...pauseProps}>
-        {arrows}
-        <button onClick={adSlide.onCta} className="block w-full h-full cursor-pointer" aria-label={adSlide.alt}>
-          <img src={adSlide.image} alt={adSlide.alt} className="w-full h-full object-cover" />
-        </button>
-        {dots}
-      </div>
-    );
-  }
-
-  const p = items[index];
-  const discount = p.compareAtPrice ? Math.round((1 - Number(p.price) / Number(p.compareAtPrice)) * 100) : 0;
-  const photo = productPhotos(p.images)[0];
-  const stock = Number(p.stock ?? 0);
+  if (!current) return null;
+  const go = (i: number) => setIndex((i + total) % total);
+  const arrow = "absolute top-1/2 -translate-y-1/2 z-10 w-9 h-9 rounded-full bg-white/90 hover:bg-white flex items-center justify-center shadow-md transition-all hover:scale-110 active:scale-95";
+  const active = slides.indexOf(current);
+  const layers = [...(leaving && leaving.key !== current.key ? [leaving] : []), current];
 
   return (
-    <div className="flex-1 relative overflow-hidden rounded-xl h-[340px] sm:h-[400px]" {...pauseProps}
-      style={{ background: "#FFFFFF", border: "1px solid #E5E7EB" }}>
-      {arrows}
-      <div className="h-full grid grid-cols-[1fr_1.15fr] sm:grid-cols-2 cursor-pointer" onClick={() => onView(p)}>
-        {/* Copy */}
-        <div className="min-w-0 flex flex-col justify-center pl-11 sm:pl-16 pr-2 sm:pr-3 py-6">
-          <span className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-emerald-700 mb-2">Featured today</span>
-          {discount > 0 && (
-            <span className="self-start bg-red-600 text-white text-[10px] font-bold px-2 py-0.5 rounded mb-2">-{discount}% OFF</span>
-          )}
-          <p className="text-base sm:text-2xl font-bold text-gray-900 leading-snug line-clamp-3 mb-3">{p.name as string}</p>
-          <div className="flex items-baseline gap-2 flex-wrap">
-            <span className="text-2xl sm:text-4xl font-black" style={{ color: "#17633D" }}>{fmtZAR(Number(p.price))}</span>
-            {p.compareAtPrice && <span className="text-xs sm:text-sm text-gray-500 line-through">{fmtZAR(Number(p.compareAtPrice))}</span>}
+    // Autoplay is timed by the filling dot below, so hovering pauses both
+    // together, and visitors who prefer reduced motion get no autoplay.
+    <div className="bl-hero flex-1 relative overflow-hidden rounded-xl h-[340px] sm:h-[400px] bg-white border border-gray-200" data-paused={paused} data-loop=""
+      onPointerEnter={e => { if (e.pointerType === "mouse") setPaused(true); }} onPointerLeave={() => setPaused(false)}
+      onTouchStart={() => setPaused(true)} onTouchEnd={() => setPaused(false)} onTouchCancel={() => setPaused(false)}>
+      {layers.map(s => {
+        const isLeaving = s.key !== current.key;
+        return (
+          <div key={s.key} className={`bl-slide ${isLeaving ? "is-leaving" : leaving ? "is-entering" : ""}`} aria-hidden={isLeaving || undefined}>
+            {s.ad ? <HeroAd ad={s.ad} /> : <HeroProduct p={s.product!} onView={onView} onCart={onCart} />}
           </div>
-          <p className="text-[11px] sm:text-xs text-gray-600 mt-1.5">
-            {p.shippingIncluded ? "Delivery included" : "Fast local delivery"}{stock <= 10 ? ` · Only ${stock} left` : ""}
-          </p>
-          <button onClick={e => { e.stopPropagation(); onCart(p); }}
-            className="self-start mt-4 bg-emerald-700 text-white text-sm font-bold px-6 py-2.5 rounded-lg hover:bg-emerald-800 transition-colors">
-            Add to cart
+        );
+      })}
+      {total > 1 && (
+        <>
+          <button onClick={() => go(active - 1)} aria-label="Previous slide" className={`${arrow} left-2`}>
+            <ChevronRight className="w-4 h-4 rotate-180 text-gray-800" />
           </button>
-        </div>
-        {/* Photo: about half the banner, full height, uncropped on white */}
-        <div className="relative m-3 sm:m-4 ml-0 sm:ml-0 rounded-lg bg-white overflow-hidden shadow-sm">
-          <ProductPhoto key={photo} src={photo} alt={p.name as string} className="p-3 sm:p-5" eager />
-        </div>
-      </div>
-      {dots}
+          <button onClick={() => go(active + 1)} aria-label="Next slide" className={`${arrow} right-2`}>
+            <ChevronRight className="w-4 h-4 text-gray-800" />
+          </button>
+          <div className="absolute bottom-3 left-1/2 -translate-x-1/2 flex gap-1.5 z-10">
+            {slides.map((s, i) => (
+              <button key={s.key} onClick={() => go(i)} aria-label={`Slide ${i + 1}`} aria-current={active === i}
+                className="bl-dot h-2 rounded-full transition-all duration-500" style={{ width: active === i ? 28 : 8, background: current.ad ? "rgba(255,255,255,0.7)" : "rgba(20,17,13,0.25)" }}>
+                {active === i && <i onAnimationEnd={() => go(i + 1)} />}
+              </button>
+            ))}
+          </div>
+        </>
+      )}
     </div>
   );
 }
 
-function HomeView({ categories, products, onCategory, onProduct, onCart, wishlistIds, onWishlist, onFooterLink }: {
-  categories: R[]; products: R[];
+function HeroAd({ ad }: { ad: AdSlide }) {
+  return (
+    <button onClick={ad.onCta} className="block w-full h-full cursor-pointer overflow-hidden" aria-label={ad.alt}>
+      <span className="block w-full h-full" data-parallax="0.16">
+        <img src={ad.image} alt={ad.alt} className="bl-kenburns w-full h-full object-cover" />
+      </span>
+    </button>
+  );
+}
+
+function HeroProduct({ p, onView, onCart }: { p: R; onView: (p: R) => void; onCart: (p: R) => void }) {
+  const discount = p.compareAtPrice ? Math.round((1 - Number(p.price) / Number(p.compareAtPrice)) * 100) : 0;
+  const photo = productPhotos(p.images)[0];
+  const stock = Number(p.stock ?? 0);
+  const line = (n: number) => ({ "--n": n }) as CSSProperties;
+  return (
+    <div className="relative h-full overflow-hidden" style={{ isolation: "isolate" }} data-product="">
+      <div className="bl-aurora" aria-hidden="true" />
+      <div className="h-full grid grid-cols-[1fr_1.15fr] sm:grid-cols-2 cursor-pointer" onClick={() => onView(p)}>
+        {/* Copy */}
+        <div className="min-w-0 flex flex-col justify-center pl-11 sm:pl-16 pr-2 sm:pr-3 py-6">
+          <span className="bl-line text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-emerald-700 mb-2">Featured today</span>
+          {discount > 0 && (
+            <span className="bl-line self-start bg-red-600 text-white text-[10px] font-bold px-2 py-0.5 rounded mb-2" style={line(1)}>-{discount}% OFF</span>
+          )}
+          <p className="text-base sm:text-2xl font-bold text-gray-900 leading-snug line-clamp-3 mb-3"><Words text={String(p.name)} delay={260} /></p>
+          <div className="bl-line flex items-baseline gap-2 flex-wrap" style={line(4)}>
+            <span className="text-2xl sm:text-4xl font-black" style={{ color: "#17633D" }}>{fmtZAR(Number(p.price))}</span>
+            {p.compareAtPrice && <span className="text-xs sm:text-sm text-gray-500 line-through">{fmtZAR(Number(p.compareAtPrice))}</span>}
+          </div>
+          <p className="bl-line text-[11px] sm:text-xs text-gray-600 mt-1.5" style={line(5)}>
+            {p.shippingIncluded ? "Delivery included" : "Fast local delivery"}{stock <= 10 ? ` · Only ${stock} left` : ""}
+          </p>
+          <span className="bl-line self-start mt-4" style={line(6)}>
+            <button onClick={e => { e.stopPropagation(); onCart(p); }} data-magnetic=""
+              className="bl-btn bg-emerald-700 text-white text-sm font-bold px-6 py-2.5 rounded-lg hover:bg-emerald-800">
+              Add to cart
+            </button>
+          </span>
+        </div>
+        {/* Photo: about half the banner, full height, uncropped on white */}
+        <div className="relative m-3 sm:m-4 ml-0 sm:ml-0">
+          <div className="bl-hero-photo absolute inset-0">
+            <div className="bl-card bl-zoom h-full relative rounded-lg bg-white overflow-hidden shadow-sm" data-tilt="">
+              <ProductPhoto src={photo} alt={p.name as string} className="p-3 sm:p-5" eager />
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function HomeView({ categories, products, loading, onCategory, onProduct, onCart, wishlistIds, onWishlist, onFooterLink }: {
+  categories: R[]; products: R[]; loading: boolean;
   onCategory: () => void; onProduct: (p: R) => void;
   onCart: (p: R) => void; wishlistIds: Set<string>; onWishlist: (id: string) => void; onFooterLink: (label: string) => void;
 }) {
@@ -663,8 +696,8 @@ function HomeView({ categories, products, onCategory, onProduct, onCart, wishlis
         </div>
         <div className="grid grid-cols-2 sm:grid-cols-1 gap-2 sm:w-56 flex-shrink-0">
           {BENEFITS.map((b, i) => (
-            <div key={i} className="bg-white rounded-xl border border-gray-100 p-3 flex items-center gap-2.5">
-              <span className="w-8 h-8 rounded-full flex items-center justify-center shrink-0" style={{ background: "#E9F5EE", color: "#17633D" }}>{b.icon}</span>
+            <div key={i} data-reveal="right" className="bl-lift bg-white rounded-xl border border-gray-100 p-3 flex items-center gap-2.5">
+              <span className="bl-icon w-8 h-8 rounded-full flex items-center justify-center shrink-0" style={{ background: "#E9F5EE", color: "#17633D" }}>{b.icon}</span>
               <div className="min-w-0">
                 <p className="text-xs font-bold text-gray-900 leading-tight">{b.label}</p>
                 <p className="text-[10px] text-gray-500 leading-tight truncate">{b.sub}</p>
@@ -676,7 +709,7 @@ function HomeView({ categories, products, onCategory, onProduct, onCart, wishlis
 
       {/* ── Featured Brands ── */}
       {brands.length > 0 && (
-        <div className="bg-white mx-3 sm:mx-4 mb-3 rounded-2xl p-4">
+        <div data-reveal="" className="bg-white mx-3 sm:mx-4 mb-3 rounded-2xl p-4">
           <p className="text-[11px] font-bold text-gray-500 uppercase tracking-[0.15em] mb-3">Featured Brands</p>
           <div className="relative">
             {brands.length > 1 && <SlideArrows onLeft={brandsSlide.scrollLeft} onRight={brandsSlide.scrollRight} />}
@@ -700,7 +733,7 @@ function HomeView({ categories, products, onCategory, onProduct, onCart, wishlis
         const imgs = p.images as string[];
         const discount = p.compareAtPrice ? Math.round((1 - Number(p.price) / Number(p.compareAtPrice)) * 100) : 0;
         return (
-          <div className="relative overflow-hidden mx-3 sm:mx-4 mb-3 rounded-2xl bg-white border border-gray-100">
+          <div data-reveal="" className="relative overflow-hidden mx-3 sm:mx-4 mb-3 rounded-2xl bg-white border border-gray-100">
             <button onClick={() => { clearRecentlyViewed(); setRecentIds([]); }}
               className="absolute top-4 right-4 sm:top-6 sm:right-6 z-10 text-[11px] font-semibold text-gray-500 hover:text-gray-600 transition-colors">
               Clear All
@@ -708,8 +741,8 @@ function HomeView({ categories, products, onCategory, onProduct, onCart, wishlis
 
             <div className="grid sm:grid-cols-2 gap-6 sm:gap-10 p-4 sm:p-8">
               {/* Product card */}
-              <div className="rounded-xl overflow-hidden border border-gray-100 cursor-pointer" onClick={() => onProduct(p)}>
-                <div className="relative" style={{ aspectRatio: "16 / 11", background: `linear-gradient(160deg,${productColors(imgs, "#F3F4F6", "#E5E7EB").join(",")})` }}>
+              <div data-reveal="left" data-tilt="" className="bl-card rounded-xl overflow-hidden border border-gray-100 cursor-pointer bg-white" onClick={() => onProduct(p)}>
+                <div className="bl-zoom relative overflow-hidden" style={{ aspectRatio: "16 / 11", background: `linear-gradient(160deg,${productColors(imgs, "#F3F4F6", "#E5E7EB").join(",")})` }}>
                   <div className="absolute inset-0 flex items-center justify-center text-7xl p-8" style={{ filter: "drop-shadow(0 14px 16px rgba(0,0,0,0.18))" }}>
                     {getProductIllustration(p) ? <div className="w-28 h-28">{getProductIllustration(p)!()}</div> : (p.emoji as string)}
                   </div>
@@ -729,10 +762,10 @@ function HomeView({ categories, products, onCategory, onProduct, onCart, wishlis
               </div>
 
               {/* Text content */}
-              <div className="flex flex-col justify-center">
+              <div data-reveal="right" className="flex flex-col justify-center">
                 <span className="text-[11px] font-bold tracking-[0.15em] uppercase mb-3" style={{ color: "#17633D" }}>Just for You</span>
                 <h3 className="font-serif font-bold leading-[1.08] text-gray-900 mb-4" style={{ fontSize: "clamp(24px,3.6vw,38px)" }}>
-                  Pick Up Where<br />You Left Off
+                  <Words text="Pick Up Where" delay={150} /><br /><Words text="You Left Off" delay={290} />
                 </h3>
                 <p className="text-sm sm:text-base text-gray-500 leading-relaxed mb-5 max-w-md">
                   Good taste doesn't need reminding — but here it is anyway. Still there. Still yours if you want it.
@@ -749,7 +782,7 @@ function HomeView({ categories, products, onCategory, onProduct, onCart, wishlis
                     </div>
                   ))}
                 </div>
-                <button onClick={onCategory} className="inline-flex items-center gap-2 w-fit text-white font-bold px-6 py-3 rounded-lg transition-transform hover:scale-[1.02]"
+                <button onClick={onCategory} data-magnetic="" className="bl-btn inline-flex items-center gap-2 w-fit text-white font-bold px-6 py-3 rounded-lg"
                   style={{ background: "#17633D" }}>
                   View More <ChevronRight className="w-4 h-4" />
                 </button>
@@ -759,15 +792,23 @@ function HomeView({ categories, products, onCategory, onProduct, onCart, wishlis
         );
       })()}
 
+      {/* Same footprint as the grid below while products load */}
+      {loading && products.length === 0 && (
+        <div className="bg-white mx-3 sm:mx-4 mb-3 rounded-2xl p-4">
+          <div className="bl-skel h-6 w-52 mb-4" />
+          <ProductGridSkeleton className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3" />
+        </div>
+      )}
+
       {/* ── What to Explore Next — 6 across ── */}
       {topPicks.length > 0 && (
         <div className="bg-white mx-3 sm:mx-4 mb-3 rounded-2xl p-4">
-          <div className="flex items-center justify-between mb-3">
+          <div className="flex items-center justify-between mb-3" data-reveal="">
             <div className="flex items-center gap-3">
               <span className="w-10 h-10 rounded-full flex items-center justify-center shrink-0" style={{ background: "#E9F5EE", color: "#17633D" }}>
                 <ShoppingBag className="w-5 h-5" />
               </span>
-              <span className="font-serif text-lg text-gray-900" style={{ fontWeight: 600 }}>What to Explore Next</span>
+              <span className="font-serif text-lg text-gray-900" style={{ fontWeight: 600 }}><Words text="What to Explore Next" delay={120} /></span>
             </div>
             <button onClick={onCategory} className="flex items-center gap-1 text-sm font-semibold" style={{ color: "#17633D" }}>
               View All <ChevronRight className="w-3.5 h-3.5" />
@@ -787,7 +828,7 @@ function HomeView({ categories, products, onCategory, onProduct, onCart, wishlis
 
       {/* ── Trusted sellers ── */}
       {sellers.length > 0 && (
-        <div className="relative overflow-hidden mx-3 sm:mx-4 mb-3 rounded-2xl p-6 sm:p-10 flex flex-col sm:flex-row sm:items-center justify-between gap-6 sm:gap-10"
+        <div data-reveal="curtain" data-pointer="" data-loop="" className="relative overflow-hidden mx-3 sm:mx-4 mb-3 rounded-2xl p-6 sm:p-10 flex flex-col sm:flex-row sm:items-center justify-between gap-6 sm:gap-10"
           style={{ background: "linear-gradient(135deg,#14110D 0%,#211C16 55%,#14110D 100%)" }}>
           {/* Scattered shield-checkmark watermark -- a genuinely different
               texture from the two-blob glow used on "Pick Up Where You
@@ -807,15 +848,16 @@ function HomeView({ categories, products, onCategory, onProduct, onCart, wishlis
             })}
           </div>
           {/* One asymmetric accent glow, not a matching pair */}
-          <div className="absolute -bottom-24 -right-16 rounded-full opacity-20 pointer-events-none" style={{ width: 320, height: 320, background: "radial-gradient(circle,#D4A54A 0%,transparent 70%)" }} />
+          <div className="bl-spot" aria-hidden="true" />
+          <div className="bl-drift absolute -bottom-24 -right-16 rounded-full opacity-20 pointer-events-none" style={{ width: 320, height: 320, background: "radial-gradient(circle,#D4A54A 0%,transparent 70%)" }} />
 
           <div className="relative shrink-0 text-center sm:text-left">
             <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold mb-3" style={{ background: "rgba(212,165,74,0.15)", color: "#D4A54A" }}>
               <Shield className="w-3 h-3" /> VERIFIED MARKETPLACE
             </span>
             <h3 className="font-serif leading-tight mb-3" style={{ fontWeight: 700, fontSize: "clamp(24px,4vw,40px)" }}>
-              <span className="text-white">Shop from</span><br />
-              <span style={{ background: "linear-gradient(135deg,#D4A54A,#F0C878)", WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent", backgroundClip: "text" }}>trusted sellers</span>
+              <span className="text-white"><Words text="Shop from" delay={500} /></span><br />
+              <span className="bl-goldtext">trusted sellers</span>
             </h3>
             <p className="text-sm sm:text-base max-w-md mx-auto sm:mx-0" style={{ color: "rgba(255,255,255,0.65)" }}>
               No guesswork, no gambles. Every seller on Ballylife is verified before they ever list a thing.
@@ -823,7 +865,7 @@ function HomeView({ categories, products, onCategory, onProduct, onCart, wishlis
           </div>
           <div className="relative flex items-center gap-2.5 flex-wrap justify-center sm:justify-end">
             {sellers.map((s) => (
-              <button key={s} onClick={onCategory} className="px-5 py-3 rounded-xl text-sm font-bold bg-white/10 text-white hover:bg-white/20 hover:scale-[1.03] transition-all whitespace-nowrap border border-white/10">
+              <button key={s} onClick={onCategory} data-magnetic="" className="bl-btn px-5 py-3 rounded-xl text-sm font-bold bg-white/10 text-white hover:bg-white/20 whitespace-nowrap border border-white/10">
                 {s}
               </button>
             ))}
@@ -839,8 +881,8 @@ function HomeView({ categories, products, onCategory, onProduct, onCart, wishlis
           { icon: <Package className="w-4 h-4" />, label: "Secure Shopping", sub: "Your data and payments are always safe" },
           { icon: <User className="w-4 h-4" />, label: "Customer Support", sub: "Friendly support whenever you need us" },
         ].map((b, i) => (
-          <div key={i} className="flex items-start gap-2.5">
-            <span className="w-9 h-9 rounded-full flex items-center justify-center shrink-0" style={{ background: "#E9F5EE", color: "#17633D" }}>{b.icon}</span>
+          <div key={i} data-reveal="" className="bl-lift flex items-start gap-2.5">
+            <span className="bl-icon w-9 h-9 rounded-full flex items-center justify-center shrink-0" style={{ background: "#E9F5EE", color: "#17633D" }}>{b.icon}</span>
             <div>
               <p className="text-xs font-bold text-gray-900">{b.label}</p>
               <p className="text-[10px] text-gray-500 leading-snug">{b.sub}</p>
@@ -999,7 +1041,7 @@ function CatalogView({ categories, onProduct, onCart, wishlistIds, onWishlist, i
       <div className="flex items-center gap-2 px-4 py-2.5 overflow-x-auto scrollbar-none border-b border-gray-50 bg-white flex-shrink-0">
         {[{ id: "", name: "All", icon: "🛍️" }, ...categories].map((c, i) => (
           <button key={i} onClick={() => setActiveCat(String(c.id ?? ""))}
-            className="flex-shrink-0 flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium transition-all"
+            className="flex-shrink-0 flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium transition-all duration-300 active:scale-95"
             style={{
               background: activeCat === String(c.id ?? "") ? "#1E7B4D" : "#F3F4F6",
               color: activeCat === String(c.id ?? "") ? "white" : "#374151",
@@ -1050,14 +1092,12 @@ function CatalogView({ categories, onProduct, onCart, wishlistIds, onWishlist, i
       {/* Products */}
       <div className="flex-1 overflow-y-auto p-4" style={{ background: "#F5F6F8" }}>
         {!loading && !activeCat && !search && products.length > 0 && (
-          <div className="-mx-4 -mt-4 mb-4">
+          <div className="-mx-4 -mt-4 mb-4" data-reveal="">
             <ProductRow title="Popular right now" products={products} onProduct={onProduct} onCart={onCart} slice={[0, 10]} />
           </div>
         )}
         {loading ? (
-          <div className="flex items-center justify-center py-24">
-            <Loader2 className="w-6 h-6 animate-spin" style={{ color: "#17633D" }} />
-          </div>
+          <ProductGridSkeleton count={18} className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-3" />
         ) : products.length === 0 ? (
           <div className="text-center py-16 text-gray-500">
             <Search className="w-12 h-12 mx-auto mb-3 opacity-20" />
@@ -1075,7 +1115,7 @@ function CatalogView({ categories, onProduct, onCart, wishlistIds, onWishlist, i
             {products.map((p, i) => {
               const imgs = p.images as string[];
               return (
-                <div key={i} className="bg-white rounded-2xl border border-gray-100 p-4 flex items-center gap-4 hover:shadow-md cursor-pointer transition-all" onClick={() => onProduct(p)}>
+                <div key={i} data-reveal="" data-product="" className="bl-lift bg-white rounded-2xl border border-gray-100 p-4 flex items-center gap-4 cursor-pointer" onClick={() => onProduct(p)}>
                   <div className="relative w-20 h-20 rounded-xl flex items-center justify-center text-3xl flex-shrink-0 overflow-hidden"
                     style={{ background: `linear-gradient(135deg,${productColors(imgs, "#F3F4F6", "#E5E7EB").join(",")})` }}>
                     <div style={{ filter: "drop-shadow(0 6px 8px rgba(0,0,0,0.15))" }}>
@@ -1222,7 +1262,7 @@ function ProductDetailView({ productId, onBack, onCart, onBuyNow, onOpenProduct,
       <div className="bg-white">
         <div className="grid gap-6 px-4 lg:px-6 py-4 lg:grid-cols-[minmax(0,5fr)_minmax(0,4fr)] xl:grid-cols-[minmax(0,5fr)_minmax(0,4fr)_minmax(250px,2.6fr)] max-w-[1500px] mx-auto">
           {/* Photos (the hover zoom opens over the details column) */}
-          <div className="min-w-0">
+          <div className="min-w-0" data-reveal="left">
             {show3D ? (
               <div>
                 <div className="flex items-center justify-between px-3 pt-2">
@@ -1264,8 +1304,8 @@ function ProductDetailView({ productId, onBack, onCart, onBuyNow, onOpenProduct,
           </div>
 
           {/* Details */}
-          <div className="min-w-0 space-y-3">
-            <h1 className="text-xl lg:text-2xl text-gray-900 leading-snug" style={{ fontWeight: 500 }}>{p.name as string}</h1>
+          <div className="min-w-0 space-y-3" data-reveal="">
+            <h1 className="text-xl lg:text-2xl text-gray-900 leading-snug" style={{ fontWeight: 500 }}><Words text={String(p.name)} delay={120} /></h1>
             {seller && (
               <button onClick={() => showTab("seller")} className="text-sm text-[#17633D] hover:underline">Visit the {seller.storeName as string} store</button>
             )}
@@ -1354,7 +1394,7 @@ function ProductDetailView({ productId, onBack, onCart, onBuyNow, onOpenProduct,
 
           {/* Buy box */}
           <aside className="min-w-0 lg:col-span-2 xl:col-span-1 xl:self-start xl:sticky xl:top-16">
-            <div className="border border-gray-200 rounded-xl p-4 space-y-3 bg-white">
+            <div data-reveal="right" className="border border-gray-200 rounded-xl p-4 space-y-3 bg-white">
               <p className="text-3xl font-semibold text-gray-900">{fmtZAR(unitPrice)}</p>
               <div className="text-sm text-gray-800">
                 <span className="font-semibold">{p.shippingIncluded || Number(p.price) > 500 ? "FREE delivery" : "Delivery R99"}</span>{" "}
@@ -1378,12 +1418,12 @@ function ProductDetailView({ productId, onBack, onCart, onBuyNow, onOpenProduct,
 
               {needsOption && <p className="text-xs text-amber-700">Choose {variantTypes.join(" and ")} above first.</p>}
               <button onClick={() => onCart(p, selVariant || undefined, qty)} disabled={Number(p.stock) <= 0 || needsOption}
-                className="w-full py-2.5 rounded-full text-sm font-semibold text-gray-900 disabled:opacity-50 disabled:cursor-not-allowed hover:brightness-95"
+                className="bl-btn w-full py-2.5 rounded-full text-sm font-semibold text-gray-900 disabled:opacity-50 disabled:cursor-not-allowed hover:brightness-95"
                 style={{ background: "#FFD814" }}>
                 Add to cart
               </button>
               <button onClick={() => onBuyNow(p, selVariant || undefined, qty)} disabled={Number(p.stock) <= 0 || needsOption}
-                className="w-full py-2.5 rounded-full text-sm font-semibold text-gray-900 disabled:opacity-50 disabled:cursor-not-allowed hover:brightness-95"
+                className="bl-btn w-full py-2.5 rounded-full text-sm font-semibold text-gray-900 disabled:opacity-50 disabled:cursor-not-allowed hover:brightness-95"
                 style={{ background: "#FFA41C" }}>
                 Buy now
               </button>
@@ -1547,7 +1587,7 @@ function CartView({ cart, onUpdateQty, onRemove, onApplyCoupon, onCheckout }: {
 
   if (items.length === 0) return (
     <div className="flex-1 flex flex-col items-center justify-center gap-4 p-8 text-center" style={{ background: "#F5F6F8" }}>
-      <div className="w-20 h-20 rounded-3xl flex items-center justify-center text-4xl" style={{ background: "#EAF7EE" }}>🛒</div>
+      <div className="bl-check w-20 h-20 rounded-3xl flex items-center justify-center text-4xl" style={{ background: "#EAF7EE" }}>🛒</div>
       <h2 className="font-serif text-xl text-gray-900" style={{ fontWeight: 600 }}>Your cart is empty</h2>
       <p className="text-sm text-gray-500">Browse products and add items to get started</p>
     </div>
@@ -1559,7 +1599,7 @@ function CartView({ cart, onUpdateQty, onRemove, onApplyCoupon, onCheckout }: {
       <div className="flex-1 overflow-y-auto p-4 space-y-3">
         <h2 className="font-serif text-xl text-gray-900" style={{ fontWeight: 600 }}>Cart ({items.length})</h2>
         {items.map((item, i) => (
-          <div key={i} className="bg-white rounded-2xl p-4 flex items-center gap-4 border border-gray-100">
+          <div key={String(item.productId ?? i) + String(item.variantId ?? "")} data-reveal="" className="bl-lift bg-white rounded-2xl p-4 flex items-center gap-4 border border-gray-100">
             <div className="relative w-16 h-16 rounded-xl flex items-center justify-center text-3xl flex-shrink-0 bg-gray-50 overflow-hidden">
               {item.emoji as string}
               {productPhotos([item.image])[0] && <ProductPhoto src={productPhotos([item.image])[0]} alt={item.name as string} />}
@@ -1575,7 +1615,7 @@ function CartView({ cart, onUpdateQty, onRemove, onApplyCoupon, onCheckout }: {
               </button>
               <div className="flex items-center border border-gray-200 rounded-xl overflow-hidden">
                 <button onClick={() => onUpdateQty(item.productId as string, Number(item.quantity) - 1)} className="px-2 py-1 hover:bg-gray-50"><Minus className="w-3 h-3 text-gray-600" /></button>
-                <span className="px-2 text-xs font-bold">{item.quantity as number}</span>
+                <span className="px-2 text-xs font-bold"><span key={String(item.quantity)} className="bl-bump">{item.quantity as number}</span></span>
                 <button onClick={() => onUpdateQty(item.productId as string, Number(item.quantity) + 1)} className="px-2 py-1 hover:bg-gray-50"><Plus className="w-3 h-3 text-gray-600" /></button>
               </div>
             </div>
@@ -1628,7 +1668,7 @@ function CartView({ cart, onUpdateQty, onRemove, onApplyCoupon, onCheckout }: {
           <ChargedInZarNote zarTotal={Number(cart?.total ?? 0)} />
         </div>
         <button onClick={onCheckout}
-          className="w-full py-3.5 rounded-2xl text-sm font-bold text-white flex items-center justify-center gap-2"
+          className="bl-btn w-full py-3.5 rounded-2xl text-sm font-bold text-white flex items-center justify-center gap-2"
           style={{ background: "#1E7B4D" }}>
           Proceed to Checkout <ChevronRight className="w-4 h-4" />
         </button>
@@ -2021,7 +2061,7 @@ function CheckoutView({ cart, addresses, userId, onBack, onComplete, onAddressAd
         <div className="max-w-lg mx-auto text-center py-10">
           {paymentPending ? (
             <>
-              <div className="w-24 h-24 rounded-full mx-auto flex items-center justify-center mb-5 text-5xl" style={{ background: "#FFF8E8" }}>⏳</div>
+              <div className="bl-check w-24 h-24 rounded-full mx-auto flex items-center justify-center mb-5 text-5xl" style={{ background: "#FFF8E8" }}>⏳</div>
               <h2 className="font-serif text-3xl text-gray-900 mb-2" style={{ fontWeight: 600 }}>Order Placed — Payment Pending</h2>
               <p className="text-gray-500 mb-6">{placedOrder?.method === "bank_transfer"
                 ? "Your order is saved. Pay by bank transfer using the details below — we'll email you when the payment reflects. Nothing ships until then."
@@ -2040,7 +2080,7 @@ function CheckoutView({ cart, addresses, userId, onBack, onComplete, onAddressAd
             </>
           ) : (
             <>
-              <div className="w-24 h-24 rounded-full mx-auto flex items-center justify-center mb-5 text-5xl" style={{ background: "#F0FDF4" }}>✅</div>
+              <div className="bl-check w-24 h-24 rounded-full mx-auto flex items-center justify-center mb-5 text-5xl" style={{ background: "#F0FDF4" }}>✅</div>
               <h2 className="font-serif text-3xl text-gray-900 mb-2" style={{ fontWeight: 600 }}>Order Placed!</h2>
               <p className="text-gray-500 mb-6">Thank you! A confirmation email is on its way.</p>
               <div className="bg-white rounded-2xl p-5 border border-gray-100 mb-6 space-y-2 text-left">
@@ -2234,6 +2274,7 @@ export function VinkMarketplace({ initialAction, initialProductId }: VinkMarketp
   const [view, setView]           = useState<View>(initialRoute.view as View);
   const [categories, setCategories] = useState<R[]>([]);
   const [products, setProducts]   = useState<R[]>([]);
+  const [initialLoading, setInitialLoading] = useState(true);
   const [cart, setCart]           = useState<R | null>(null);
   const [wishlistIds, setWishlistIds] = useState<Set<string>>(new Set());
   const [addresses, setAddresses] = useState<R[]>([]);
@@ -2351,6 +2392,7 @@ export function VinkMarketplace({ initialAction, initialProductId }: VinkMarketp
     const promises: Promise<unknown>[] = [mktCategories(), mktProducts.list({ sort: "popular", limit: "78" })];
     if (authUser) promises.push(mktCart.get(authUser.id), mktWishlist.get(authUser.id), mktAddresses(authUser.id));
     const results = await Promise.allSettled(promises);
+    setInitialLoading(false);
     const [catRes, prodRes, cartRes, wishRes, addrRes] = results as PromiseSettledResult<{ data: unknown }>[];
     // Empty categories are hidden from shoppers -- a menu of empty aisles
     // makes the whole shop look empty.
@@ -2470,6 +2512,7 @@ export function VinkMarketplace({ initialAction, initialProductId }: VinkMarketp
         return false;
       }
       setCart(res.data as R);
+      flyToCart();
       track("AddToCart", ttProduct(p));
       return true;
     } catch (err) { showLoadError(err); return false; }
@@ -2621,12 +2664,12 @@ export function VinkMarketplace({ initialAction, initialProductId }: VinkMarketp
     <div className="fixed inset-0 z-50 flex flex-col bg-[#EAEDED]" style={{ fontFamily: "'Amazon Ember', Arial, sans-serif" }}>
       {view !== "admin" && <DefaultPasswordBanner user={authUser} />}
       {/* ── Tier 1: dark top strip ── */}
-      <header className="flex flex-wrap sm:flex-nowrap items-center gap-x-2 gap-y-2 sm:gap-4 px-3 sm:px-4 py-2 flex-shrink-0 z-20" style={{ background: "#1E7B4D" }}>
+      <header className="bl-header flex flex-wrap sm:flex-nowrap items-center gap-x-2 gap-y-2 sm:gap-4 px-3 sm:px-4 py-2 flex-shrink-0 z-20" style={{ background: "#1E7B4D" }}>
         <button
           onClick={() => { setView("home"); }}
           className="flex items-center py-1 rounded shrink-0 hover:opacity-90 transition-opacity order-1 sm:order-none"
         >
-          <BrandLogo className="h-11 sm:h-9 md:h-10 lg:h-14 xl:h-16 w-auto shrink-0" />
+          <ShiningLogo className="h-11 sm:h-9 md:h-10 lg:h-14 xl:h-16 w-auto shrink-0" />
         </button>
 
         <div className="relative shrink-0 order-4 basis-full sm:basis-auto sm:order-none" ref={countryMenuRef}>
@@ -2647,7 +2690,7 @@ export function VinkMarketplace({ initialAction, initialProductId }: VinkMarketp
           </button>
           {countryMenuOpen && (
             <div role="dialog" aria-label="Country and currency"
-              className="absolute left-0 top-full mt-1 w-72 max-w-[calc(100vw-1.5rem)] bg-white rounded-lg shadow-2xl border border-gray-200 p-3 z-40 text-gray-800">
+              className="bl-pop absolute left-0 top-full mt-1 w-72 max-w-[calc(100vw-1.5rem)] bg-white rounded-lg shadow-2xl border border-gray-200 p-3 z-40 text-gray-800">
               <p className="text-[11px] text-gray-600 leading-relaxed mb-2">
                 {currency.loading ? "Detecting your location…" : <>Delivering to <b>{currency.country.name ?? currency.country.countryCode}</b>, prices shown in <b>{currency.country.code}</b>{currency.country.code !== "ZAR" ? ", converted from South African rand at today's rate." : "."}</>}
               </p>
@@ -2666,17 +2709,17 @@ export function VinkMarketplace({ initialAction, initialProductId }: VinkMarketp
           )}
         </div>
 
-        <div className="relative flex-1 flex items-stretch max-w-3xl h-10 sm:h-9 min-w-0 order-3 basis-full sm:order-none sm:basis-auto">
+        <div className="bl-search relative flex-1 flex items-stretch max-w-3xl h-10 sm:h-9 min-w-0 order-3 basis-full sm:order-none sm:basis-auto">
           <div className="hidden sm:flex items-center bg-[#E8E8E8] hover:bg-[#DDD] px-2 text-[11px] text-gray-700 border-r border-gray-300 shrink-0 cursor-pointer relative group rounded-l">
             All <ChevronDown className="w-3 h-3 ml-1" />
-            <div className="absolute top-full left-0 mt-0 w-56 bg-white text-gray-800 rounded-b shadow-2xl border border-gray-200 py-1 opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all z-30">
+            <div className="bl-menu absolute top-full left-0 mt-0 w-56 bg-white text-gray-800 rounded-b shadow-2xl border border-gray-200 py-1 opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all z-30">
               <div className="px-3 py-1.5 text-[10px] font-bold text-gray-500 uppercase tracking-wide">All Categories</div>
               <div className="relative group/new">
                 <button onClick={() => setView("catalog")}
                   className="w-full flex items-center justify-between text-left px-3 py-1.5 text-xs font-bold border-b border-gray-100 mb-1 transition-colors hover:bg-[#E9F5EE]" style={{ color: "#17633D" }}>
                   {DEPARTMENTS[0]} <ChevronRight className="w-3 h-3" />
                 </button>
-                <div className="absolute top-0 left-full ml-0.5 w-56 max-h-96 overflow-y-auto bg-white text-gray-800 rounded shadow-2xl border border-gray-200 py-1 opacity-0 invisible group-hover/new:opacity-100 group-hover/new:visible transition-all z-40">
+                <div className="bl-menu absolute top-0 left-full ml-0.5 w-56 max-h-96 overflow-y-auto bg-white text-gray-800 rounded shadow-2xl border border-gray-200 py-1 opacity-0 invisible group-hover/new:opacity-100 group-hover/new:visible transition-all z-40">
                   {NEW_ARRIVALS_SUB.map((item) => (
                     <button key={item} onClick={() => setView("catalog")}
                       className="w-full text-left px-3 py-1.5 text-xs text-gray-700 hover:bg-[#E9F5EE] hover:text-[#17633D] transition-colors">
@@ -2709,7 +2752,7 @@ export function VinkMarketplace({ initialAction, initialProductId }: VinkMarketp
           </button>
 
           {showSuggests && navSuggests.length > 0 && (
-            <div className="absolute top-full left-0 right-0 mt-1 bg-white rounded shadow-2xl border border-gray-200 overflow-hidden z-30">
+            <div className="bl-pop absolute top-full left-0 right-0 mt-1 bg-white rounded shadow-2xl border border-gray-200 overflow-hidden z-30">
               {navSuggests.map((s, i) => (
                 <button
                   key={i}
@@ -2742,7 +2785,7 @@ export function VinkMarketplace({ initialAction, initialProductId }: VinkMarketp
               </span>
             </button>
             {authUser && (
-              <div className="absolute right-0 top-full mt-0 w-56 bg-white rounded-b shadow-2xl border border-gray-200 py-2 opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all z-30">
+              <div className="bl-menu absolute right-0 top-full mt-0 w-56 bg-white rounded-b shadow-2xl border border-gray-200 py-2 opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all z-30">
                 <p className="px-3 pb-2 mb-1 border-b border-gray-100 text-[11px] text-gray-500">Signed in as {authUser.username} ({role})</p>
                 {role === "customer" && (
                   <button onClick={() => setView("account")} className="w-full text-left px-3 py-1.5 text-sm hover:bg-gray-50 flex items-center gap-2 text-gray-700">
@@ -2777,9 +2820,9 @@ export function VinkMarketplace({ initialAction, initialProductId }: VinkMarketp
 
           {role !== "seller" && role !== "manager" && (
             <button onClick={() => gateOrPrompt("cart")} className="relative flex items-end gap-1 px-2 py-1 rounded border border-transparent hover:border-white/40 text-white">
-              <span className="relative">
+              <span className="relative" data-cart="">
                 <ShoppingCart className="w-7 h-7" />
-                <span className="absolute -top-1 left-3.5 text-[13px] font-black" style={{ color: "#D4A54A" }}>{cartCount}</span>
+                <span className="absolute -top-1 left-3.5 text-[13px] font-black" style={{ color: "#D4A54A" }}><span key={cartCount} className={cartCount ? "bl-bump" : undefined}>{cartCount}</span></span>
               </span>
               <span className="hidden lg:inline text-xs font-bold pb-1">Cart</span>
             </button>
@@ -2788,11 +2831,12 @@ export function VinkMarketplace({ initialAction, initialProductId }: VinkMarketp
       </header>
 
       {/* ── Tier 2: category strip ── */}
-      <div className="flex items-center gap-4 px-3 sm:px-4 py-1.5 flex-shrink-0 z-10 overflow-x-auto scrollbar-none" style={{ background: "#211C16" }}>
-        <button onClick={() => setView("catalog")} className="flex items-center gap-1.5 text-white text-xs font-bold whitespace-nowrap hover:text-[#D4A54A] transition-colors">
+      <div className="bl-strip flex items-center gap-4 px-3 sm:px-4 py-1.5 flex-shrink-0 z-10 overflow-x-auto scrollbar-none" style={{ background: "#211C16" }}>
+        <NavIndicator watch={`${view}-${categories.length}-${role}`} />
+        <button onClick={() => setView("catalog")} aria-current={view === "catalog" ? "page" : undefined} className="flex items-center gap-1.5 text-white text-xs font-bold whitespace-nowrap hover:text-[#D4A54A] transition-colors">
           <Menu className="w-4 h-4" /> All
         </button>
-        <button onClick={() => setView("home")} className="text-white/85 text-xs font-medium whitespace-nowrap hover:text-white transition-colors">Home</button>
+        <button onClick={() => setView("home")} aria-current={view === "home" ? "page" : undefined} className="text-white/85 text-xs font-medium whitespace-nowrap hover:text-white transition-colors">Home</button>
         {CATEGORY_QUICK_LINKS.map((c, i) => (
           <button key={i} onClick={() => setView("catalog")} className="text-white/85 text-xs font-medium whitespace-nowrap hover:text-white transition-colors">
             {String(c.name)}
@@ -2800,7 +2844,7 @@ export function VinkMarketplace({ initialAction, initialProductId }: VinkMarketp
         ))}
         {role !== "seller" && role !== "manager" && (
           <>
-            <button onClick={() => setView("morePlans")} className="text-[#F5D48A] text-xs font-bold whitespace-nowrap hover:text-white transition-colors ml-auto">
+            <button onClick={() => setView("morePlans")} aria-current={view === "morePlans" ? "page" : undefined} className="text-[#F5D48A] text-xs font-bold whitespace-nowrap hover:text-white transition-colors ml-auto">
               BallylifeMORE
             </button>
             <button onClick={() => setView("catalog")} className="text-white/85 text-xs font-medium whitespace-nowrap hover:text-white transition-colors ml-3">
@@ -2809,7 +2853,7 @@ export function VinkMarketplace({ initialAction, initialProductId }: VinkMarketp
           </>
         )}
         {navItems.map(item => (
-          <button key={item.id} onClick={() => setView(item.id)}
+          <button key={item.id} onClick={() => setView(item.id)} aria-current={view === item.id ? "page" : undefined}
             className="hidden md:flex items-center gap-1 text-xs font-medium whitespace-nowrap transition-colors"
             style={{ color: view === item.id ? "#D4A54A" : "rgba(255,255,255,0.85)" }}>
             {item.icon} {item.label}
@@ -2818,10 +2862,12 @@ export function VinkMarketplace({ initialAction, initialProductId }: VinkMarketp
       </div>
 
       {/* Content */}
-      <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
+      <div className="relative flex-1 flex flex-col min-w-0 min-h-0 overflow-hidden">
+        <span key={`sweep-${view}`} className="bl-sweep" aria-hidden="true" />
+        <div key={view} className="bl-page flex-1 flex flex-col min-w-0 min-h-0">
           {view === "home" && (
             <HomeView
-              categories={categories} products={products}
+              categories={categories} products={products} loading={initialLoading}
               onCategory={() => setView("catalog")}
               onProduct={p => { setSelProductId(String(p.id)); setView("product"); }}
               onCart={handleAddToCart}
@@ -2924,6 +2970,7 @@ export function VinkMarketplace({ initialAction, initialProductId }: VinkMarketp
           {view === "admin" && authUser && role === "manager" && (
             <><DefaultPasswordBanner user={authUser} /><ManagerDashboard user={authUser} onSignOut={handleSignOut} /></>
           )}
+        </div>
       </div>
 
       {showAuthModal && <MarketplaceAuthModal onClose={() => setShowAuthModal(false)} onAuthenticated={handleAuthenticated} initialTab={authModalTab} />}

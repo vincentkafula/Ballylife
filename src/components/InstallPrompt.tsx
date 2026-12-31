@@ -48,7 +48,7 @@ export function InstallPrompt() {
   if (!visible || !deferredPrompt) return null;
 
   return (
-    <div className="fixed bottom-3 left-3 right-3 sm:left-auto sm:right-4 sm:bottom-4 sm:w-80 z-[100] bg-white rounded-2xl shadow-xl border border-gray-100 p-4 flex items-center gap-3">
+    <div className="bl-float fixed bottom-3 left-3 right-3 sm:left-auto sm:right-4 sm:bottom-4 sm:w-80 z-[100] bg-white rounded-2xl shadow-xl border border-gray-100 p-4 flex items-center gap-3">
       <img src={ballylifeLogo} alt="" className="w-11 h-11 rounded-xl shrink-0 object-contain" />
       <div className="flex-1 min-w-0">
         <p className="text-sm font-bold text-gray-900">Install Ballylife</p>

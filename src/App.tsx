@@ -5,6 +5,7 @@ import { ErrorBoundary } from "./components/ErrorBoundary";
 import { InstallPrompt } from "./components/InstallPrompt";
 import { OfflineBanner } from "./components/OfflineBanner";
 import { WhatsAppChatButton } from "./components/WhatsAppChatButton";
+import { Splash } from "./motion/Motion";
 import { CookieConsent } from "./components/CookieConsent";
 
 const VinkMarketplace = lazy(() =>
@@ -30,7 +31,7 @@ export default function App() {
     <BrowserRouter>
       <OfflineBanner />
       <ErrorBoundary label="Marketplace">
-        <Suspense fallback={null}>
+        <Suspense fallback={<Splash />}>
           <VinkMarketplace />
         </Suspense>
       </ErrorBoundary>
