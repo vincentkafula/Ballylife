@@ -852,6 +852,12 @@ ALTER TABLE mkt_supplier_products ADD COLUMN IF NOT EXISTS videos JSONB NOT NULL
 -- order placement can usually skip a (points-costing) freight quote.
 ALTER TABLE mkt_supplier_products ADD COLUMN IF NOT EXISTS est_logistic_name TEXT;
 
+-- When that shipping price was quoted, so refreshes can reuse a recent one
+-- instead of paying CJ API points for it again.
+ALTER TABLE mkt_supplier_products ADD COLUMN IF NOT EXISTS est_shipping_at TIMESTAMPTZ;
+UPDATE mkt_supplier_products SET est_shipping_at = updated_at
+ WHERE est_shipping_at IS NULL AND est_shipping_usd IS NOT NULL AND external_source = 'cjdropshipping';
+
 -- ── BallylifeMORE subscriptions (services/subscriptions.ts) ──────────────
 -- One row per subscription; a user may have many over time, at most one
 -- not yet ended. Billing runs through a PayFast recurring subscription

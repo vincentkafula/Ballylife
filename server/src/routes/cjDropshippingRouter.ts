@@ -1,7 +1,7 @@
 import { Router, Request, Response } from "express";
 import { pool } from "../db/pool";
 import { requireAuth, requireRole } from "../middleware/auth";
-import { isCjConfigured, getCjProductDetail, getCjCategories } from "../services/cjDropshippingClient";
+import { isCjConfigured, getCjProductDetail, getCjCategories, cjPointsStatus } from "../services/cjDropshippingClient";
 import { convertToZar } from "../utils/pricing";
 import { logger } from "../utils/logger";
 import { processFulfillment, syncOne } from "../services/cjFulfillment";
@@ -12,7 +12,7 @@ const MANAGER_ROLES = ["marketplace_admin"] as const;
 const NOT_CONFIGURED = "CJdropshipping isn't configured yet — set CJ_API_KEY.";
 
 router.get("/admin/cj/status", requireAuth, requireRole(...MANAGER_ROLES), (_req: Request, res: Response) => {
-  res.json({ success: true, data: { configured: isCjConfigured() } });
+  res.json({ success: true, data: { configured: isCjConfigured(), points: cjPointsStatus() } });
 });
 
 router.get("/admin/cj/categories", requireAuth, requireRole(...MANAGER_ROLES), async (_req: Request, res: Response): Promise<void> => {

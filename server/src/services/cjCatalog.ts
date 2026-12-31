@@ -2,7 +2,7 @@ import { pool } from "../db/pool";
 import { logger } from "../utils/logger";
 import { convertToZar, round2 } from "../utils/pricing";
 import {
-  isCjConfigured, listCjProducts, getCjProductDetail, calculateCjFreight, getCjCategories, isCjPointsError, type CjPointsError,
+  isCjConfigured, listCjProducts, getCjProductDetail, calculateCjFreight, getCjCategories, isCjPointsError, requireCatalogPoints, POINT_COSTS, type CjPointsError,
   type CjProductSummary, type CjProductDetail,
 } from "./cjDropshippingClient";
 import { dedupeImages, isPhotoUrl, parseSupplierImageList, scrubSupplierBranding, splitSupplierDescription } from "../utils/supplierWhiteLabel";
@@ -30,6 +30,8 @@ const FROM_COUNTRY = (process.env.CJ_FROM_COUNTRY || "CN").toUpperCase();
 const DEFAULT_CATEGORY = process.env.CJ_DEFAULT_CATEGORY_ID || "cat-03";
 const INITIAL_SYNC_PAGES = Number(process.env.CJ_INITIAL_SYNC_PAGES ?? 5);
 const MAX_STOCK = 999;
+// How long a stored freight quote is reused when refreshing a product.
+const SHIPPING_QUOTE_DAYS = Number(process.env.CJ_SHIPPING_QUOTE_DAYS ?? 30);
 
 type Row = Record<string, any>;
 
@@ -164,6 +166,14 @@ export interface PageResult {
   totalAvailable: number; pageNum: number; pageSize: number;
 }
 
+/** The page currently in progress, so an interruption doesn't pay for its list and finished products again. */
+interface UnfinishedPage {
+  key: string; at: number; result: Awaited<ReturnType<typeof listCjProducts>>; done: number;
+  counts: Omit<PageResult, "listedPricesZar" | "totalAvailable" | "pageNum" | "pageSize">; listedPricesZar: number[];
+}
+const UNFINISHED_PAGE_MS = 6 * 3600_000;
+let unfinishedPage: UnfinishedPage | null = null;
+
 export async function syncCjPage(opts: {
   pageNum: number; pageSize: number; categoryId?: string;
   /** CJ's own names for `categoryId`, most specific first -- authoritative when given (the category sweep passes it). */
@@ -173,7 +183,19 @@ export async function syncCjPage(opts: {
   /** Search CJ by English product name instead of browsing a category. */
   keyword?: string;
 }): Promise<PageResult> {
-  const result = await listCjProducts({ pageNum: opts.pageNum, pageSize: opts.pageSize, categoryId: opts.categoryId, productNameEn: opts.keyword });
+  // Picking up a page that was interrupted (out of points, outage): keep the
+  // list we already paid for and carry on after the last finished product.
+  const pageKey = JSON.stringify([opts.pageNum, opts.pageSize, opts.categoryId ?? null, opts.keyword ?? null]);
+  let page = unfinishedPage?.key === pageKey && Date.now() - unfinishedPage.at < UNFINISHED_PAGE_MS ? unfinishedPage : null;
+  if (!page) {
+    const result = await listCjProducts({ pageNum: opts.pageNum, pageSize: opts.pageSize, categoryId: opts.categoryId, productNameEn: opts.keyword });
+    page = {
+      key: pageKey, at: Date.now(), result, done: 0, listedPricesZar: [],
+      counts: { imported: 0, updated: 0, skippedNoRate: 0, withPhotos: 0, detailFailures: 0, listed: 0, skippedFresh: 0, excluded: 0, withVideo: 0 },
+    };
+    unfinishedPage = page;
+  }
+  const { result, counts, listedPricesZar } = page;
   await ensureCjSupplierExists();
   await ensureHouseStore();
 
@@ -184,10 +206,13 @@ export async function syncCjPage(opts: {
   const knownCategories = new Set(catRows.map((r: { id: string }) => r.id));
   const freshSince = opts.skipFreshHours ? new Date(Date.now() - opts.skipFreshHours * 3600_000) : null;
 
-  const counts = { imported: 0, updated: 0, skippedNoRate: 0, withPhotos: 0, detailFailures: 0, listed: 0, skippedFresh: 0, excluded: 0, withVideo: 0 };
-  const listedPricesZar: number[] = [];
   const ctx: SyncContext = { usdToZar, knownCategories, categoryPath: opts.categoryPath, freshSince, counts, listedPricesZar };
-  for (const p of result.list ?? []) await syncCjSummary(p, ctx);
+  const list = result.list ?? [];
+  while (page.done < list.length) {
+    await syncCjSummary(list[page.done], ctx);
+    page.done++;
+  }
+  if (unfinishedPage === page) unfinishedPage = null;
 
   logger.info("cj.sync_page", { pageNum: opts.pageNum, pageSize: opts.pageSize, cjCategoryId: opts.categoryId, keyword: opts.keyword, ...counts });
   return { ...counts, listedPricesZar, totalAvailable: Number(result.total ?? 0), pageNum: Number(result.pageNum ?? opts.pageNum), pageSize: Number(result.pageSize ?? opts.pageSize) };
@@ -209,7 +234,7 @@ async function syncCjSummary(p: CjProductSummary, ctx: SyncContext): Promise<voi
   if (isExcludedFromStore(p.productNameEn, p.categoryName, ...(opts.categoryPath ?? []))) { counts.excluded++; return; }
 
   const { rows: existing } = await pool!.query(
-    `SELECT id, name, updated_at FROM mkt_supplier_products WHERE supplier_id = $1 AND external_id = $2`, [CJ_SUPPLIER_ID, p.pid]
+    `SELECT id, name, updated_at, est_shipping_usd, est_logistic_name, est_shipping_at FROM mkt_supplier_products WHERE supplier_id = $1 AND external_id = $2`, [CJ_SUPPLIER_ID, p.pid]
   );
   if (existing.length && freshSince && new Date(existing[0].updated_at) > freshSince) {
     // Recently synced -- no CJ calls. Just make sure it's filed correctly.
@@ -219,12 +244,20 @@ async function syncCjSummary(p: CjProductSummary, ctx: SyncContext): Promise<voi
     return;
   }
 
+  // A freight quote costs as many points as the product itself and rarely
+  // changes, so a refresh reuses a recent one: twice as many refreshes per point.
+  const e = existing[0];
+  const quoteIsRecent = e?.est_shipping_usd != null && e.est_logistic_name && e.est_shipping_at
+    && Date.now() - new Date(e.est_shipping_at).getTime() < SHIPPING_QUOTE_DAYS * 86400_000;
+  requireCatalogPoints(POINT_COSTS["/product/query"] + (quoteIsRecent ? 0 : POINT_COSTS["/logistic/freightCalculate"]));
+
   const w = await buildWhiteLabelledProduct(p);
   if (!w.detailOk) counts.detailFailures++;
   if (w.images.length) counts.withPhotos++;
   if (w.videos.length) counts.withVideo++;
 
-  const shipping = w.detailOk ? await estimateShipping(w.variants[0]?.vid) : null;
+  const quoted = !w.detailOk || quoteIsRecent ? null : await estimateShipping(w.variants[0]?.vid);
+  const shipping = w.detailOk && quoteIsRecent ? { usd: Number(e.est_shipping_usd), logisticName: String(e.est_logistic_name) } : quoted;
   const shippingUsd = shipping?.usd ?? null;
   // What sellers see as the base price they mark up from: landed cost
   // (goods + shipping) when CJ quoted shipping, goods only otherwise.
@@ -239,9 +272,9 @@ async function syncCjSummary(p: CjProductSummary, ctx: SyncContext): Promise<voi
     // wipes out a price a manager has already marked up by hand.
     await pool!.query(
       `UPDATE mkt_supplier_products SET name = $1, description = $2, cost_price = $3, retail_price = GREATEST(retail_price, $4::numeric),
-         images = $5, category_id = COALESCE(category_id, $6), est_shipping_usd = COALESCE($7, est_shipping_usd), est_logistic_name = COALESCE($9, est_logistic_name), updated_at = now()
+         images = $5, category_id = COALESCE(category_id, $6), est_shipping_usd = COALESCE($7, est_shipping_usd), est_logistic_name = COALESCE($9, est_logistic_name), est_shipping_at = COALESCE($10, est_shipping_at), updated_at = now()
        WHERE id = $8`,
-      [w.name, w.description, costUsd, baseZar, JSON.stringify(w.images), categoryId, shippingUsd, supplierProductId, shipping?.logisticName ?? null]
+      [w.name, w.description, costUsd, baseZar, JSON.stringify(w.images), categoryId, shippingUsd, supplierProductId, shipping?.logisticName ?? null, quoted ? new Date() : null]
     );
     if (categoryId) await setCategory(supplierProductId, categoryId);
     // Only overwrite variants from a successful detail call -- a failed
@@ -257,9 +290,9 @@ async function syncCjSummary(p: CjProductSummary, ctx: SyncContext): Promise<voi
   } else {
     const { rows } = await pool!.query(
       `INSERT INTO mkt_supplier_products (supplier_id, category_id, name, description, cost_price, currency, retail_price, moq, images, origin_country, status,
-         external_source, external_id, external_variants, est_shipping_usd, videos, est_logistic_name)
-       VALUES ($1,$2,$3,$4,$5,'USD',$6,1,$7,'CN','pending_review','cjdropshipping',$8,$9,$10,$11,$12) RETURNING id`,
-      [CJ_SUPPLIER_ID, categoryId, w.name, w.description, costUsd, baseZar, JSON.stringify(w.images), p.pid, JSON.stringify(w.variants), shippingUsd, JSON.stringify(w.videos), shipping?.logisticName ?? null]
+         external_source, external_id, external_variants, est_shipping_usd, videos, est_logistic_name, est_shipping_at)
+       VALUES ($1,$2,$3,$4,$5,'USD',$6,1,$7,'CN','pending_review','cjdropshipping',$8,$9,$10,$11,$12,$13) RETURNING id`,
+      [CJ_SUPPLIER_ID, categoryId, w.name, w.description, costUsd, baseZar, JSON.stringify(w.images), p.pid, JSON.stringify(w.variants), shippingUsd, JSON.stringify(w.videos), shipping?.logisticName ?? null, quoted ? new Date() : null]
     );
     supplierProductId = rows[0].id;
     counts.imported++;
@@ -493,7 +526,7 @@ let lastPauseLogAt = 0;
 async function notePointsPause(jobId: string, err: CjPointsError): Promise<void> {
   const until = err.retryAt.toISOString().slice(11, 16);
   await pool!.query(`UPDATE cj_sync_jobs SET last_error = $1, updated_at = now() WHERE id = $2`,
-    [`Paused until about ${until} UTC — pacing to stay within CJ's daily API points. Resumes automatically.`, jobId]);
+    [`Paused until about ${until} UTC — waiting for CJ's API points to refill. Resumes automatically.`, jobId]);
   if (Date.now() - lastPauseLogAt > 30 * 60_000) { lastPauseLogAt = Date.now(); logger.info("cj.catalog_paused_for_points", { job: jobId, retryAt: err.retryAt.toISOString(), reason: err.message }); }
 }
 

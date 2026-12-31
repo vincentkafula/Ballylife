@@ -161,8 +161,9 @@ export class CjApiError extends Error {
 // (total / 1440), reset 00:00 UTC. Only some endpoints cost points
 // (developers.cjdropshipping.cn .../standard/points.html); order placement
 // and order status are free. Catalogue syncing is the big spender, so it
-// draws from a local budget that refills at CJ_CATALOG_POINTS_PER_MIN --
-// below CJ's own refill rate -- leaving headroom for order-time calls.
+// is capped by the balance CJ reports, minus a reserve for order-time calls
+// (or, until CJ has reported one, by a local estimate that refills at
+// CJ_CATALOG_POINTS_PER_MIN).
 export const POINT_COSTS: Record<string, number> = {
   "/product/list": 50,
   "/product/listV2": 50,
@@ -172,16 +173,55 @@ export const POINT_COSTS: Record<string, number> = {
 
 export type CjPurpose = "catalog" | "order";
 
-const CATALOG_POINTS_PER_MIN = Number(process.env.CJ_CATALOG_POINTS_PER_MIN ?? 25);
+const CATALOG_POINTS_PER_MIN = Number(process.env.CJ_CATALOG_POINTS_PER_MIN ?? 30);
 const CATALOG_BUCKET_MAX = Number(process.env.CJ_CATALOG_POINTS_BUCKET ?? 3000);
+// Kept back for order-time freight quotes; catalogue calls never dip into it.
+const POINTS_RESERVE = Number(process.env.CJ_POINTS_RESERVE ?? 2000);
+// After running dry, wait until this many points are back before resuming.
+// Resuming as soon as ONE call is affordable makes no progress: the list call
+// takes everything, the first product can't be finished, and it repeats.
+// 500 = one product list plus about 22 complete products.
+const POINTS_RESUME_AT = Math.min(Number(process.env.CJ_POINTS_RESUME_AT ?? 500), CATALOG_BUCKET_MAX);
 let catalogBucket = CATALOG_BUCKET_MAX / 2;
 let catalogBucketAt = Date.now();
-let pausedUntil = 0; // set when CJ itself says we're out of points
+let pausedUntil = 0; // set when we run dry, or CJ itself says we're out of points
+
+// CJ reports the account's real balance on every response (pointsInfo). When
+// we have a recent one it replaces the local estimate, so everything CJ
+// actually allows gets used -- including extra points earned from orders.
+const LIVE_POINTS_MAX_AGE_MS = 60 * 60_000;
+let livePoints: { remaining: number; total: number; usedToday: number | null; at: number } | null = null;
+
+function notePointsInfo(json: unknown) {
+  const j = json as { pointsInfo?: Record<string, unknown>; data?: { pointsInfo?: Record<string, unknown> } | null } | null;
+  const info = j?.pointsInfo ?? j?.data?.pointsInfo;
+  if (!info || info.remaining === undefined || info.remaining === null) return;
+  const remaining = Number(info.remaining), total = Number(info.total);
+  if (!Number.isFinite(remaining)) return;
+  const used = Number(info.usedToday);
+  livePoints = { remaining, total: Number.isFinite(total) && total > 0 ? total : 50_000, usedToday: Number.isFinite(used) ? used : null, at: Date.now() };
+}
 
 function refillCatalogBucket() {
   const now = Date.now();
   catalogBucket = Math.min(CATALOG_BUCKET_MAX, catalogBucket + ((now - catalogBucketAt) / 60_000) * CATALOG_POINTS_PER_MIN);
   catalogBucketAt = now;
+}
+
+/** What the catalogue sync may spend right now, and how fast that refills. */
+function catalogBudget(): { available: number; perMin: number } {
+  refillCatalogBucket();
+  if (livePoints && Date.now() - livePoints.at < LIVE_POINTS_MAX_AGE_MS) {
+    const perMin = livePoints.total / 1440;
+    const refilled = Math.min(livePoints.total, livePoints.remaining + ((Date.now() - livePoints.at) / 60_000) * perMin);
+    return { available: refilled - POINTS_RESERVE, perMin };
+  }
+  return { available: catalogBucket, perMin: Math.max(1, CATALOG_POINTS_PER_MIN) };
+}
+
+function spendCatalogPoints(cost: number) {
+  catalogBucket -= cost;
+  if (livePoints) livePoints.remaining -= cost; // corrected by the response
 }
 
 /** Thrown before calling CJ when the catalogue budget can't cover a call, or after CJ reports points exhausted. */
@@ -198,22 +238,34 @@ export function isCjPointsError(err: unknown): err is CjPointsError {
 
 /** Points the catalogue budget currently holds (for progress displays / tests). */
 export function catalogPointsAvailable(): number {
-  refillCatalogBucket();
-  return Math.floor(catalogBucket);
+  return Math.max(0, Math.floor(catalogBudget().available));
 }
 
-export function _setCatalogPointsForTests(points: number) { catalogBucket = points; catalogBucketAt = Date.now(); pausedUntil = 0; }
+/** CJ's own last reported balance, for the admin status endpoint. Null until CJ has reported one. */
+export function cjPointsStatus() {
+  return {
+    remaining: livePoints?.remaining ?? null, total: livePoints?.total ?? null, usedToday: livePoints?.usedToday ?? null,
+    availableForCatalog: catalogPointsAvailable(),
+    pausedUntil: pausedUntil > Date.now() ? new Date(pausedUntil).toISOString() : null,
+  };
+}
+
+export function _setCatalogPointsForTests(points: number) { catalogBucket = points; catalogBucketAt = Date.now(); pausedUntil = 0; livePoints = null; }
+
+/** Throws a CjPointsError unless the catalogue may spend `cost` now. Check a whole product up front so none is left half-fetched. */
+export function requireCatalogPoints(cost: number): void {
+  if (Date.now() < pausedUntil) throw new CjPointsError("Waiting for CJ API points to refill.", new Date(pausedUntil));
+  const { available, perMin } = catalogBudget();
+  if (available >= cost) return;
+  pausedUntil = Date.now() + (Math.max(POINTS_RESUME_AT, cost) - available) / perMin * 60_000;
+  throw new CjPointsError("Catalogue sync is waiting for CJ API points to refill.", new Date(pausedUntil));
+}
 
 async function cjRequest<T>(method: "GET" | "POST" | "PATCH", path: string, opts: { params?: Record<string, string | undefined>; body?: unknown; purpose?: CjPurpose } = {}): Promise<T> {
   const cost = POINT_COSTS[path] ?? 0;
   if (cost > 0 && (opts.purpose ?? "catalog") === "catalog") {
-    if (Date.now() < pausedUntil) throw new CjPointsError("Waiting for CJ API points to replenish.", new Date(pausedUntil));
-    refillCatalogBucket();
-    if (catalogBucket < cost) {
-      const wait = ((cost - catalogBucket) / Math.max(1, CATALOG_POINTS_PER_MIN)) * 60_000;
-      throw new CjPointsError("Catalogue sync is pacing itself to stay within CJ's daily API points.", new Date(Date.now() + wait));
-    }
-    catalogBucket -= cost;
+    requireCatalogPoints(cost);
+    spendCatalogPoints(cost);
   }
 
   const token = await getValidAccessToken();
@@ -228,14 +280,17 @@ async function cjRequest<T>(method: "GET" | "POST" | "PATCH", path: string, opts
   for (let attempt = 0; ; attempt++) {
     const res = await throttled(() => fetch(url.toString(), init));
     const json = (await res.json().catch(() => null)) as CjApiResponse<T> | null;
-    if (isRateLimited(res.status, json) && attempt < MAX_RETRIES) {
+    notePointsInfo(json);
+    // Out of points also arrives as HTTP 429; retrying that in a second is pointless.
+    const outOfPoints = /insufficient api points/i.test(json?.message ?? "");
+    if (!outOfPoints && isRateLimited(res.status, json) && attempt < MAX_RETRIES) {
       await new Promise(r => setTimeout(r, MIN_INTERVAL_MS * 2 ** (attempt + 1)));
       continue;
     }
     // Error text carries only CJ's message and the path -- never the token or full URL.
     if (!res.ok || !json?.result) {
       const message = json?.message ?? "";
-      if (/insufficient api points/i.test(message)) {
+      if (outOfPoints) {
         // "Used today: N, Remaining: R, Required: C" -- wait long enough for
         // CJ's per-minute refill to cover it, and hold all catalogue calls.
         const remaining = Number(/Remaining:\s*(\d+)/i.exec(message)?.[1] ?? 0);
