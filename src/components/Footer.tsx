@@ -184,7 +184,7 @@ export function Footer({ onLinkClick }: { onLinkClick?: (label: string) => void 
           </div>
           <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
             <BrandLogo alt="" style={{ height: 44, width: "auto" }} />
-            <span style={{ color: "rgba(255,255,255,0.85)", fontSize: 12 }}>© Ballylife Online (Pty) Ltd.</span>
+            <span style={{ color: "rgba(255,255,255,0.85)", fontSize: 12 }}>© Ballylife is a division of Vink Group (Pty) Ltd Reg. No. 2018/079316/07</span>
           </div>
         </div>
       </div>
