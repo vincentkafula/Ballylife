@@ -14,7 +14,7 @@ describe("what may be in the shop window", () => {
   it.each(["Male Exercise Training Device", "Transparent Silicone Invisible Bra Straps Non-Slip Chain Design Adjustable Shoulder",
     "Adjustable Gun Cleaning Vise With Dual Supports Protective Pads And Accessory Trays", "Brass Catcher Mesh Bag With Hook And Loop Strap And Bottom Zipper For Spent Casing",
     "4pcs Carbon Fiber ILF Recurve Bow Limbs For Target Archery Limbs Only", "Duck Call Whistle With Wood Grain Finish For Outdoor Waterfowl Hunting",
-    "High-elastic Latex Rubber Bands For Assistive Accessories And Shooting Equipment", "Sexy And Stylish One-piece Swimsuit", "12pcs 6.2mm Insert Arrow Nocks Plastic Replacement Nocks",
+    "High-elastic Latex Rubber Bands For Assistive Accessories And Shooting Equipment", "Sexy And Stylish One-piece Swimsuit", "Long Sleeve Lace See-through Dress", "Teeth Care Set 30ml-Box Halloween Vampire Makeup Dress Up Dentures Gum Teeth Props", "12pcs 6.2mm Insert Arrow Nocks Plastic Replacement Nocks",
   ])("keeps out: %s", name => expect(NOT_ON_HOME.test(name)).toBe(true));
   it.each(["Massage Gun Deep Tissue", "Kids Water Gun Summer Toy", "Handheld Hot Glue Gun", "Bow Tie Collar Dress", "Brass Table Lamp", "Bracelet With Zircon", "Male Lead Cable Adapter", "Vintage Brazil Football Shirt",
   ])("lets in: %s", name => expect(NOT_ON_HOME.test(name)).toBe(false));
@@ -34,6 +34,8 @@ describe("knowing what a product is", () => {
   it.each([
     ["Pet Grooming Glove Double Sided Deshedding", FASHION], ["Grand Bath Retreat Bundle", FASHION], ["Cat Embroidery Pattern Diy Material Package Kit", PETS],
     ["Handmade Embroidery Material Package Squirrel Owl Fox Cat Elk", PETS], ["Automatic Tennis Ball Launcher With Treat Dispenser For Dogs", SPORTS],
+    ["American-style Surfboard-shaped Doormat Easy To Care For Made From Faux Cashmere", SPORTS], ["Park Golf Ball Retriever Ball Picker Park Golf Accessory", SPORTS],
+    ["Whippet Warm Clothing Italian Greyhound Four-legged Suit", FASHION], ["Wig Model Hat Cap Holder Bracket", "Beauty & Personal Care"],
     ["High Quality RC-309 Bark Control Devices Defer Nuisance Barking", "Toys & Games"],
   ])("doesn't belong: %s in %s", (name, dept) => expect(kindOf(name, dept)).toBeNull());
 });

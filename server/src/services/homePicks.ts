@@ -13,13 +13,16 @@ export interface Candidate {
 export interface Department { id: string; name: string }
 
 /** Fine to sell, not for the shop window: adult, intimate, medical, smoking, weapons and hunting. Keep in step with src/components/HomeShowcase.tsx. */
-export const NOT_ON_HOME = /\b(sex|sexy|sexual|erotic|adult toys?|intimate|vagin\w*|penis|masturbat\w*|vibrators?|nipples?|probiotic gel|care gel|bleeding|h[ae]?emorrhoid\w*|lingerie|underwear|panties|bras?|thongs?|condoms?|lubricant|breast pump|enema|catheter|(?:fe)?male (?:exercise|training|enhance\w*|delay)|vap(?:e|es|ing)|cigar\w*|cigarette\w*|hookah|bong|cbd|cannabis|hunting|waterfowl|(?:duck|goose|game) call|archery|(?:recurve|compound) bow|crossbow|arrow (?:nocks?|shafts?|rests?|tail)|slingshot|shooting equipment|spent casings?|ammo|ammunition|rifles?|pistols?|firearms?|airsoft|holsters?|gun (?:cleaning|holster|case|rack|safe|sling)|tactical|combat knife|pocket knife|dagger|machete|stun|taser|pepper spray)\b/i;
+export const NOT_ON_HOME = /\b(sex|sexy|sexual|erotic|adult toys?|intimate|vagin\w*|penis|masturbat\w*|vibrators?|nipples?|see[- ]through|probiotic gel|care gel|bleeding|h[ae]?emorrhoid\w*|lingerie|underwear|panties|bras?|thongs?|condoms?|lubricant|breast pump|enema|dentures?|catheter|(?:fe)?male (?:exercise|training|enhance\w*|delay)|vap(?:e|es|ing)|cigar\w*|cigarette\w*|hookah|bong|cbd|cannabis|hunting|waterfowl|(?:duck|goose|game) call|archery|(?:recurve|compound) bow|crossbow|arrow (?:nocks?|shafts?|rests?|tail)|slingshot|shooting equipment|spent casings?|ammo|ammunition|rifles?|pistols?|firearms?|airsoft|holsters?|gun (?:cleaning|holster|case|rack|safe|sling)|tactical|combat knife|pocket knife|dagger|machete|stun|taser|pepper spray)\b/i;
 
 /** Supplier codes and run-together names ("PetGroomingGloveDoubleSidedDesheddingBru"). */
 const badName = (name: string) => name.trim().length < 8 || /[A-Za-z0-9]{22,}/.test(name) || /[\u3400-\u9fff]/.test(name);
 
-const PET = /\b(pets?|dogs?|cats?|pupp(?:y|ies)|kittens?|kitty|birds?|parrots?|rabbits?|hamsters?|aquariums?|fish tanks?|reptiles?|litter)\b/i;
+const PET = /\b(pets?|dogs?|cats?|pupp(?:y|ies)|kittens?|kitty|birds?|parrots?|rabbits?|hamsters?|aquariums?|fish tanks?|reptiles?|litter|four-legged|whippets?|greyhounds?|bulldogs?|poodles?|chihuahuas?|dachshunds?|corgis?|sphynx)\b/i;
 const CRAFT = /\b(embroidery|cross[- ]stitch|diamond painting|oil painting|paint by numbers|sewing|needles?|knitting|crochet|material (?:package|pack|kit))\b/i;
+
+/** Named after the thing, but only a part, a prop or something shaped like it. */
+const NOT_THE_THING = /\b(doormats?|door mats?|retriever|picker|replacement|spare parts?|accessory|cosplay|halloween|props?|wig (?:model|stand|holder)|holder bracket|[a-z]+-shaped (?:doormat|rug|carpet))\b/i;
 
 /** [kind, words that name it, 1 = worth leading with / 2 = fine further along] */
 type Kind = [string, RegExp, 1 | 2];
@@ -90,6 +93,7 @@ const RULES: Rule[] = [
 export function kindOf(name: string, department: string): { kind: string; tier: 1 | 2 } | null {
   const rule = RULES.find(r => r.match.test(department));
   if (!rule) return CRAFT.test(name) || PET.test(name) ? null : { kind: name.trim().split(/\s+/).slice(-1)[0].toLowerCase(), tier: 1 };
+  if (NOT_THE_THING.test(name) && !/toy|pet/i.test(department)) return null;
   if (rule.not?.test(name) || (rule.needs && !rule.needs.test(name)) || (!/d[ée]cor/i.test(department) && CRAFT.test(name))) return null;
   // "Belt For Dresses And Jeans" is a belt: what comes after "for/with" is not the product.
   // In what's left the product is named last: "Denim Street Pants", "Shirt Dress".
