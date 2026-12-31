@@ -169,8 +169,12 @@ export function chooseHomePicks(all: Candidate[], departments: Department[], now
     return { id, ids: picks.map(p => p.id) };
   });
 
-  const shelf = (keep: (f: Fit) => boolean, limit: number, taken = used) =>
-    spread(fits.map(f => f.list.filter(keep)).filter(g => g.length), limit, taken).map(p => p.id);
+  const shelf = (keep: (f: Fit) => boolean, limit: number, taken = used) => {
+    const groups = fits.map(f => f.list.filter(keep)).filter(g => g.length);
+    const fresh = spread(groups, limit, taken);
+    // A small shop runs out of products not shown yet; repeating some beats an empty row.
+    return (fresh.length >= 6 ? fresh : spread(groups, limit)).map(p => p.id);
+  };
   // Really the latest arrivals, but no more than two per department so one supplier batch can't fill the row.
   const perDepartment = new Map<string, number>();
   const newest: Fit[] = [];
