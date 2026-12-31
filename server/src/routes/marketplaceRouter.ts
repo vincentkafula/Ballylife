@@ -381,6 +381,47 @@ router.get("/categories", async (_req: Request, res: Response): Promise<void> =>
   res.json({ success: true, data: rows.map(mapCategory) });
 });
 
+// ── HOME PAGE ────────────────────────────────────────────────────────────────
+// Everything the storefront home page shows, in one cached request: the
+// biggest departments with their own products, new arrivals, low prices and
+// genuine price drops. Only in-stock products with a real photo.
+const HOME_FEED_TTL_MS = 5 * 60_000;
+const HOME_DEPARTMENTS = 14;
+// Fine to sell, not for the shop window.
+const NOT_ON_HOME = /\b(sexy|intimate|vagin\w*|probiotic gel|care gel|bleeding|h[ae]?emorrhoid\w*|lingerie|underwear|thong|condom\w*|lubricant|breast pump|enema)\b/i;
+let homeFeed: { at: number; data: unknown } | null = null;
+export function _clearHomeFeedForTests() { homeFeed = null; }
+
+router.get("/home-feed", async (_req: Request, res: Response): Promise<void> => {
+  if (homeFeed && Date.now() - homeFeed.at < HOME_FEED_TTL_MS) { res.json({ success: true, data: homeFeed.data }); return; }
+  const pick = async (where: string, params: unknown[], orderBy: string, limit: number) => {
+    const { rows } = await pool!.query(
+      `SELECT p.*, s.store_name AS seller_name, c.name AS category_name
+       FROM mkt_products p JOIN mkt_sellers s ON s.id = p.seller_id JOIN mkt_categories c ON c.id = p.category_id
+       WHERE p.status = 'active' AND p.stock > 0 AND (p.images::text LIKE '%"http%' OR p.images::text LIKE '%"/api/%') ${where}
+       ORDER BY ${orderBy} LIMIT ${limit * 2}`, params);
+    // Cards don't use the long text; leaving it out keeps this response small.
+    return rows.filter(r => !NOT_ON_HOME.test(r.name)).slice(0, limit)
+      .map(r => ({ ...mapProduct(r), description: "", shortDescription: "", attributes: {}, variants: [] }));
+  };
+  const { rows: cats } = await pool!.query(`
+    SELECT c.id, c.name, c.slug, c.icon, COUNT(p.id)::int AS product_count
+    FROM mkt_categories c JOIN mkt_products p ON p.category_id = c.id AND p.status = 'active'
+    GROUP BY c.id, c.name, c.slug, c.icon ORDER BY product_count DESC LIMIT ${HOME_DEPARTMENTS}`);
+  const popular = "p.is_featured DESC, p.total_sold DESC, p.created_at DESC";
+  const [departments, newest, lowPrice, priceDrops] = await Promise.all([
+    Promise.all(cats.map(async c => ({
+      id: c.id, name: c.name, icon: c.icon, productCount: Number(c.product_count), products: await pick("AND p.category_id = $1", [c.id], popular, 14),
+    }))),
+    pick("", [], "p.created_at DESC", 20),
+    pick("AND p.price <= $1", [250], popular, 20),
+    pick("AND p.compare_at_price > p.price", [], popular, 20),
+  ]);
+  const data = { departments: departments.filter(d => d.products.length >= 4), newest, lowPrice: { maxZar: 250, products: lowPrice }, priceDrops };
+  homeFeed = { at: Date.now(), data };
+  res.json({ success: true, data });
+});
+
 // ── PRODUCTS ──────────────────────────────────────────────────────────────────
 router.get("/products", async (req: Request, res: Response): Promise<void> => {
   const { category, search, minPrice, maxPrice, brand, rating, sort, page: pg, limit: lim, featured, flashDeal,

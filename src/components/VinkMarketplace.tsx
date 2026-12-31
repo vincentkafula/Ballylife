@@ -7,6 +7,7 @@ import { track, ttProduct } from "../services/tracking";
 import { BrandLogo } from "./BrandLogo";
 import { NavIndicator, ProductGridSkeleton, ShiningLogo, Words } from "../motion/Motion";
 import { flyToCart, motionOK } from "../motion/motion";
+import { BackToTop, BenefitsBar, DepartmentCards, DepartmentCircles, DuoBanners, HeroDepartment, NOT_ON_HOME, Shelf, departmentName, departmentsFrom, distinctDepartments } from "./HomeShowcase";
 import businessBoardroomAd from "../imports/business-boardroom-ad.jpg";
 import {
   Search, ShoppingCart, Heart, Star, ChevronRight, ArrowLeft,
@@ -17,6 +18,7 @@ import {
 } from "lucide-react";
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts";
 import {
+  mktHomeFeed, type HomeDepartment, type HomeFeed,
   mktCategories, mktProducts, mktCart, mktOrders,
   mktWishlist, mktSellers, mktAdmin, mktAddresses, mktAddAddress, mktAuth, setMktToken, type MktAuthUser,
 } from "../services/marketplaceApi";
@@ -415,20 +417,6 @@ function ProductCard({ p, onView, onCart, wishlistIds, onWishlist }: {
 
 // ─── HOME ──────────────────────────────────────────────────────────────────────
 // ─── Home: static product rows ────────────────────────────────────────────────
-const DEPARTMENTS = [
-  "New Arrivals", "Appliances", "Automotive & DIY", "Baby & Toddler", "Beauty",
-  "Books & Courses", "Camping & Outdoor", "Clothing & Shoes", "Electronics",
-  "Gaming & Media", "Garden, Pool & Patio", "Groceries & Household",
-  "Health & Personal Care", "Homeware", "Liquor", "Office & Stationery",
-  "Pets", "Sport & Training", "Toys",
-];
-
-const NEW_ARRIVALS_SUB = [
-  "New to Ballylife", "New in Appliances", "New in Automotive", "New in Baby & Toddler",
-  "New in Beauty", "New in Books", "New in Clothing & Shoes", "New in Electronics",
-  "New in Gaming", "New in Groceries & Household", "New in Health & Personal Care",
-  "New in Homeware", "New in Liquor", "New in Sport", "New in Toys",
-];
 
 const CAT_STRIP_LABELS = [
   "Fresh Fashion", "Appliances", "Drinks", "Best Sellers",
@@ -456,15 +444,13 @@ function HomeProductCard({ p, onView, onCart }: { p: R; onView: () => void; onCa
       </div>
       <div className="p-2 flex flex-col flex-1">
         <p className="text-xs text-gray-700 leading-snug mb-1 line-clamp-2">{p.name as string}</p>
-        <div className="flex items-center gap-1 mb-1">
-          {[1,2,3,4,5].map(s => (
-            <svg key={s} width={9} height={9} viewBox="0 0 24 24"
-              fill={s <= Math.round(Number(p.rating ?? 4)) ? "#FBBF24" : "#E5E7EB"}>
-              <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z" />
-            </svg>
-          ))}
-          <span className="text-[9px] text-gray-500 ml-0.5">({p.reviewCount as number ?? 0})</span>
-        </div>
+        {/* Stars only for products people have actually reviewed */}
+        {Number(p.reviewCount) > 0 && (
+          <div className="flex items-center gap-1 mb-1">
+            <Stars rating={Number(p.avgRating)} size={9} />
+            <span className="text-[9px] text-gray-500 ml-0.5">({Number(p.reviewCount).toLocaleString()})</span>
+          </div>
+        )}
         <div className="mt-auto">
           {p.compareAtPrice && (
             <p className="text-[10px] text-gray-500 line-through">{fmtZAR(Number(p.compareAtPrice))}</p>
@@ -523,16 +509,19 @@ function isHeroReady(p: R): boolean {
   return p.status !== "inactive" && Number(p.stock ?? 0) > 0 && productPhotos(p.images).length > 0;
 }
 
-type HeroSlide = { key: string; product?: R; ad?: AdSlide };
+type HeroSlide = { key: string; product?: R; ad?: AdSlide; dept?: HomeDepartment; theme?: number };
 
-function HeroProductSlider({ products, onView, onCart, adSlides = [] }: { products: R[]; onView: (p: R) => void; onCart: (p: R) => void; adSlides?: AdSlide[] }) {
+function HeroProductSlider({ products, departments, onDepartment, onView, onCart, adSlides = [] }: { departments: HomeDepartment[]; onDepartment: (id: string) => void; products: R[]; onView: (p: R) => void; onCart: (p: R) => void; adSlides?: AdSlide[] }) {
   const [index, setIndex] = useState(0);
   const [paused, setPaused] = useState(false);
   const [leaving, setLeaving] = useState<HeroSlide | null>(null);
-  // Products first (only real, in-stock, photographed ones, straight from
-  // the live catalogue), then any banner slides, 6 slides in total.
+  // One slide per big department, filled with its own products. Until those
+  // arrive (or if there are none yet), individual featured products.
+  const depts = departments.filter(d => d.products.length >= 5).slice(0, 5);
   const slides: HeroSlide[] = [
-    ...products.filter(isHeroReady).slice(0, Math.max(0, 6 - adSlides.length)).map(p => ({ key: `p-${String(p.id)}`, product: p })),
+    ...(depts.length >= 2
+      ? depts.map((dept, i) => ({ key: `d-${dept.id}`, dept, theme: i }))
+      : products.filter(isHeroReady).slice(0, Math.max(0, 6 - adSlides.length)).map(p => ({ key: `p-${String(p.id)}`, product: p }))),
     ...adSlides.map((ad, i) => ({ key: `ad-${i}`, ad })),
   ];
   const total = slides.length;
@@ -561,29 +550,29 @@ function HeroProductSlider({ products, onView, onCart, adSlides = [] }: { produc
   return (
     // Autoplay is timed by the filling dot below, so hovering pauses both
     // together, and visitors who prefer reduced motion get no autoplay.
-    <div className="bl-hero flex-1 relative overflow-hidden rounded-xl h-[340px] sm:h-[400px] bg-white border border-gray-200" data-paused={paused} data-loop=""
+    <div className="bl-hero relative overflow-hidden h-[330px] sm:h-[400px] lg:h-[460px] bg-white" data-paused={paused} data-loop=""
       onPointerEnter={e => { if (e.pointerType === "mouse") setPaused(true); }} onPointerLeave={() => setPaused(false)}
       onTouchStart={() => setPaused(true)} onTouchEnd={() => setPaused(false)} onTouchCancel={() => setPaused(false)}>
       {layers.map(s => {
         const isLeaving = s.key !== current.key;
         return (
           <div key={s.key} className={`bl-slide ${isLeaving ? "is-leaving" : leaving ? "is-entering" : ""}`} aria-hidden={isLeaving || undefined}>
-            {s.ad ? <HeroAd ad={s.ad} /> : <HeroProduct p={s.product!} onView={onView} onCart={onCart} />}
+            {s.dept ? <HeroDepartment dept={s.dept} theme={s.theme ?? 0} onOpen={() => onDepartment(s.dept!.id)} onProduct={onView} /> : s.ad ? <HeroAd ad={s.ad} /> : <HeroProduct p={s.product!} onView={onView} onCart={onCart} />}
           </div>
         );
       })}
       {total > 1 && (
         <>
-          <button onClick={() => go(active - 1)} aria-label="Previous slide" className={`${arrow} left-2`}>
+          <button onClick={() => go(active - 1)} aria-label="Previous slide" className={`${arrow} left-2 lg:left-4 lg:-mt-10`}>
             <ChevronRight className="w-4 h-4 rotate-180 text-gray-800" />
           </button>
-          <button onClick={() => go(active + 1)} aria-label="Next slide" className={`${arrow} right-2`}>
+          <button onClick={() => go(active + 1)} aria-label="Next slide" className={`${arrow} right-2 lg:right-4 lg:-mt-10`}>
             <ChevronRight className="w-4 h-4 text-gray-800" />
           </button>
-          <div className="absolute bottom-3 left-1/2 -translate-x-1/2 flex gap-1.5 z-10">
+          <div className="absolute bottom-3 lg:bottom-[104px] left-1/2 -translate-x-1/2 lg:left-20 lg:translate-x-0 flex gap-1.5 z-10">
             {slides.map((s, i) => (
               <button key={s.key} onClick={() => go(i)} aria-label={`Slide ${i + 1}`} aria-current={active === i}
-                className="bl-dot h-2 rounded-full transition-all duration-500" style={{ width: active === i ? 28 : 8, background: current.ad ? "rgba(255,255,255,0.7)" : "rgba(20,17,13,0.25)" }}>
+                className="bl-dot h-2 rounded-full transition-all duration-500" style={{ "--dot": current.product ? "#1E7B4D" : "#F0C878", width: active === i ? 28 : 8, background: current.ad || current.dept ? "rgba(255,255,255,0.55)" : "rgba(20,17,13,0.25)" } as CSSProperties}>
                 {active === i && <i onAnimationEnd={() => go(i + 1)} />}
               </button>
             ))}
@@ -647,15 +636,18 @@ function HeroProduct({ p, onView, onCart }: { p: R; onView: (p: R) => void; onCa
   );
 }
 
-function HomeView({ categories, products, loading, onCategory, onProduct, onCart, wishlistIds, onWishlist, onFooterLink }: {
-  categories: R[]; products: R[]; loading: boolean;
+function HomeView({ products, loading, feed, onDepartment, onNewest, onMore, onSell, onCategory, onProduct, onCart, wishlistIds, onWishlist, onFooterLink }: {
+  products: R[]; loading: boolean; feed: HomeFeed | null;
+  onDepartment: (id: string) => void; onNewest: () => void; onMore: () => void; onSell: () => void;
   onCategory: () => void; onProduct: (p: R) => void;
   onCart: (p: R) => void; wishlistIds: Set<string>; onWishlist: (id: string) => void; onFooterLink: (label: string) => void;
 }) {
   const featured = products.filter(p => p.isFeatured);
-  const topPicks = products.slice(0, 78);
+  const departments = distinctDepartments(feed?.departments ?? departmentsFrom(products));
+  const topPicks = products.filter(p => !NOT_ON_HOME.test(String(p.name))).slice(0, 78);
   const sellers = Array.from(new Set(products.map(p => p.sellerName as string))).slice(0, 6);
   const brands = Array.from(new Set(products.map(p => p.brand as string))).filter(Boolean).slice(0, 8);
+  const otherBrands = brands.filter(b => b.trim().toLowerCase() !== "ballylife");
 
   const [recentIds, setRecentIds] = useState<string[]>([]);
   useEffect(() => { setRecentIds(getRecentlyViewed()); }, []);
@@ -673,42 +665,39 @@ function HomeView({ categories, products, loading, onCategory, onProduct, onCart
   ];
 
   return (
-    <div className="flex-1 overflow-y-auto bg-gray-50" style={{ scrollbarWidth: "thin" }}>
+    <div className="flex-1 overflow-y-auto overflow-x-hidden bg-[#EEF0F2]" style={{ scrollbarWidth: "thin" }}>
 
-      {/* ── Hero: sliding featured product + benefit cards ── */}
-      <div className="flex flex-col sm:flex-row gap-3 m-3 sm:m-4">
-        <div className="flex-1 min-w-0 h-[340px] sm:h-[400px]">
-          <HeroProductSlider
-            products={featured.filter(isHeroReady).length >= 3 ? featured : products}
-            onView={onProduct}
-            onCart={onCart}
-            // Brand adverts (Samsung, Nike, Apple) were removed: they showed
-            // products this store doesn't sell. The slider now features real
-            // listings, after our own business banner.
-            adSlides={[
-              {
-                image: businessBoardroomAd,
-                alt: "Ballylife for Business - Great Ideas. Stronger Together.",
-                onCta: () => onFooterLink("Ballylife for Business"),
-              },
-            ]}
-          />
-        </div>
-        <div className="grid grid-cols-2 sm:grid-cols-1 gap-2 sm:w-56 flex-shrink-0">
-          {BENEFITS.map((b, i) => (
-            <div key={i} data-reveal="right" className="bl-lift bg-white rounded-xl border border-gray-100 p-3 flex items-center gap-2.5">
-              <span className="bl-icon w-8 h-8 rounded-full flex items-center justify-center shrink-0" style={{ background: "#E9F5EE", color: "#17633D" }}>{b.icon}</span>
-              <div className="min-w-0">
-                <p className="text-xs font-bold text-gray-900 leading-tight">{b.label}</p>
-                <p className="text-[10px] text-gray-500 leading-tight truncate">{b.sub}</p>
-              </div>
-            </div>
-          ))}
-        </div>
-      </div>
+      {/* ── Hero, with the department cards rising over its lower edge ── */}
+      <HeroProductSlider
+        products={featured.filter(isHeroReady).length >= 3 ? featured : products}
+        departments={departments} onDepartment={onDepartment}
+        onView={onProduct}
+        onCart={onCart}
+        // Brand adverts (Samsung, Nike, Apple) were removed: they showed
+        // products this store doesn't sell. The slider features our own
+        // departments, then our business banner.
+        adSlides={[
+          {
+            image: businessBoardroomAd,
+            alt: "Ballylife for Business - Great Ideas. Stronger Together.",
+            onCta: () => onFooterLink("Ballylife for Business"),
+          },
+        ]}
+      />
+      <DepartmentCards departments={departments.slice(0, 4)} loading={loading} onDepartment={onDepartment} onProduct={onProduct} raised />
+      <BenefitsBar items={BENEFITS} />
+      <Shelf title="New on Ballylife" products={feed?.newest ?? []} onProduct={onProduct} onMore={onNewest} />
+      <DepartmentCircles departments={departments} onDepartment={onDepartment} />
+      <Shelf title={`Great finds under ${fmtZAR(feed?.lowPrice.maxZar ?? 250).replace(/\.00$/, "")}`} products={feed?.lowPrice.products ?? []} onProduct={onProduct} onMore={onCategory} />
+      <DepartmentCards departments={departments.slice(4, 8)} loading={false} onDepartment={onDepartment} onProduct={onProduct} />
+      {(feed?.priceDrops.length ?? 0) >= 6 && <Shelf title="Price drops" products={feed!.priceDrops} onProduct={onProduct} onMore={onCategory} />}
+      <DuoBanners onMore={onMore} onSell={onSell} />
+      {departments.slice(0, 3).map(d => (
+        <Shelf key={d.id} title={`Popular in ${departmentName(d.name)}`} products={d.products.slice(4)} onProduct={onProduct} onMore={() => onDepartment(d.id)} />
+      ))}
 
       {/* ── Featured Brands ── */}
-      {brands.length > 0 && (
+      {otherBrands.length > 0 && (
         <div data-reveal="" className="bg-white mx-3 sm:mx-4 mb-3 rounded-2xl p-4">
           <p className="text-[11px] font-bold text-gray-500 uppercase tracking-[0.15em] mb-3">Featured Brands</p>
           <div className="relative">
@@ -891,17 +880,21 @@ function HomeView({ categories, products, loading, onCategory, onProduct, onCart
         ))}
       </div>
 
+      <BackToTop />
       {!isStandalone && <Footer onLinkClick={onFooterLink} />}
     </div>
   );
 }
 
 // ─── CATALOG ──────────────────────────────────────────────────────────────────
-function CatalogView({ categories, onProduct, onCart, wishlistIds, onWishlist, initialSearch, onFooterLink }: {
+function CatalogView({ categories, onProduct, onCart, wishlistIds, onWishlist, initialSearch, initialCategory, initialSort, fromUrl = true, onFooterLink }: {
   categories: R[]; onProduct: (p: R) => void; onCart: (p: R) => void;
-  wishlistIds: Set<string>; onWishlist: (id: string) => void; initialSearch?: string; onFooterLink: (label: string) => void;
+  wishlistIds: Set<string>; onWishlist: (id: string) => void; initialSearch?: string; initialCategory?: string; initialSort?: string; fromUrl?: boolean; onFooterLink: (label: string) => void;
 }) {
-  const [searchParams, setSearchParams] = useSearchParams();
+  const [urlParams, setSearchParams] = useSearchParams();
+  // The address decides what a shared link opens on. After that, what the
+  // shopper just clicked does -- not the filter still in the address.
+  const searchParams = fromUrl ? urlParams : new URLSearchParams();
   const [products, setProducts] = useState<R[]>([]);
   const [loading, setLoading]   = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -912,8 +905,8 @@ function CatalogView({ categories, onProduct, onCart, wishlistIds, onWishlist, i
   // that filtered view), falling back to initialSearch (set when
   // arriving here from the header search box) or empty.
   const [search, setSearch]     = useState(searchParams.get("search") ?? initialSearch ?? "");
-  const [activeCat, setActiveCat] = useState(searchParams.get("category") ?? "");
-  const [sort, setSort]         = useState(searchParams.get("sort") ?? "popular");
+  const [activeCat, setActiveCat] = useState(searchParams.get("category") ?? initialCategory ?? "");
+  const [sort, setSort]         = useState(searchParams.get("sort") ?? initialSort ?? "popular");
   const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
   const isStandalone = useIsStandalone();
 
@@ -922,6 +915,9 @@ function CatalogView({ categories, onProduct, onCart, wishlistIds, onWishlist, i
   // category or search term instead of one generic /catalog URL no
   // matter what's being browsed.
   useEffect(() => {
+    // On the way in the address is still the previous page's; the shell is
+    // about to set /catalog with these same filters.
+    if (window.location.pathname !== "/catalog") return;
     const next = new URLSearchParams();
     if (activeCat) next.set("category", activeCat);
     if (search) next.set("search", search);
@@ -1011,7 +1007,7 @@ function CatalogView({ categories, onProduct, onCart, wishlistIds, onWishlist, i
       <div className="flex items-center gap-2 px-4 py-3 border-b border-gray-100 bg-white flex-shrink-0 flex-wrap">
         {/* Active search / category context, if any */}
         <div className="flex-1 min-w-[120px] font-serif text-base text-gray-800" style={{ fontWeight: 600 }}>
-          {search ? `Results for "${search}"` : "All products"}
+          {search ? `Results for "${search}"` : activeCategory ? String(activeCategory.name) : sort === "newest" ? "New arrivals" : "All products"}
         </div>
         {/* Sort */}
         <select value={sort} onChange={e => setSort(e.target.value)}
@@ -2275,6 +2271,16 @@ export function VinkMarketplace({ initialAction, initialProductId }: VinkMarketp
   const [categories, setCategories] = useState<R[]>([]);
   const [products, setProducts]   = useState<R[]>([]);
   const [initialLoading, setInitialLoading] = useState(true);
+  const [homeFeed, setHomeFeed] = useState<HomeFeed | null>(null);
+  // If the feed can't be loaded the home page groups the products it already has.
+  useEffect(() => { mktHomeFeed().then(r => { if (r.success) setHomeFeed(r.data); }).catch(() => undefined); }, []);
+  // What the shop page opens on; `n` changes to reopen it with a new choice.
+  const [shop, setShop] = useState<{ category: string; sort: string; n: number }>({ category: "", sort: "", n: 0 });
+  const openShop = (category = "", sort = "") => {
+    setSubmittedSearch("");
+    setShop(s => ({ category, sort, n: s.n + 1 }));
+    setView("catalog");
+  };
   const [cart, setCart]           = useState<R | null>(null);
   const [wishlistIds, setWishlistIds] = useState<Set<string>>(new Set());
   const [addresses, setAddresses] = useState<R[]>([]);
@@ -2309,7 +2315,15 @@ export function VinkMarketplace({ initialAction, initialProductId }: VinkMarketp
   // elements.
   useEffect(() => {
     const expectedPath = pathForView(view as MarketplaceView, selProductId);
-    if (location.pathname !== expectedPath) navigate(expectedPath, { replace: false });
+    if (location.pathname === expectedPath) return;
+    // Keep the chosen department or search in the address, so it can be shared.
+    const query = new URLSearchParams();
+    if (view === "catalog") {
+      if (shop.category) query.set("category", shop.category);
+      if (submittedSearch) query.set("search", submittedSearch);
+      if (shop.sort) query.set("sort", shop.sort);
+    }
+    navigate(expectedPath + (query.size ? `?${query}` : ""), { replace: false });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [view, selProductId]);
 
@@ -2628,7 +2642,9 @@ export function VinkMarketplace({ initialAction, initialProductId }: VinkMarketp
     // deal type or per category yet (most of the 24 category names don't
     // correspond to a real seeded category), so these open the storefront
     // to browse rather than doing nothing.
-    setView("catalog");
+    const word = label.toLowerCase().split(/[^a-z]+/).find(w => w.length > 3);
+    const match = word ? (categories as R[]).find(c => String(c.name).toLowerCase().includes(word)) : undefined;
+    openShop(match ? String(match.id) : "");
   };
 
   const gateOrPrompt = (dest: View) => {
@@ -2637,6 +2653,7 @@ export function VinkMarketplace({ initialAction, initialProductId }: VinkMarketp
   };
 
   const runSearch = (q: string) => {
+    openShop();
     setSubmittedSearch(q);
     setShowSuggests(false);
     setView("catalog");
@@ -2669,7 +2686,7 @@ export function VinkMarketplace({ initialAction, initialProductId }: VinkMarketp
           onClick={() => { setView("home"); }}
           className="flex items-center py-1 rounded shrink-0 hover:opacity-90 transition-opacity order-1 sm:order-none"
         >
-          <ShiningLogo className="h-11 sm:h-9 md:h-10 lg:h-14 xl:h-16 w-auto shrink-0" />
+          <ShiningLogo className="h-10 sm:h-8 md:h-9 lg:h-11 xl:h-12 w-auto shrink-0" />
         </button>
 
         <div className="relative shrink-0 order-4 basis-full sm:basis-auto sm:order-none" ref={countryMenuRef}>
@@ -2709,30 +2726,22 @@ export function VinkMarketplace({ initialAction, initialProductId }: VinkMarketp
           )}
         </div>
 
-        <div className="bl-search relative flex-1 flex items-stretch max-w-3xl h-10 sm:h-9 min-w-0 order-3 basis-full sm:order-none sm:basis-auto">
+        <div className="bl-search relative flex-1 flex items-stretch h-10 min-w-0 order-3 basis-full sm:order-none sm:basis-auto">
           <div className="hidden sm:flex items-center bg-[#E8E8E8] hover:bg-[#DDD] px-2 text-[11px] text-gray-700 border-r border-gray-300 shrink-0 cursor-pointer relative group rounded-l">
             All <ChevronDown className="w-3 h-3 ml-1" />
             <div className="bl-menu absolute top-full left-0 mt-0 w-56 bg-white text-gray-800 rounded-b shadow-2xl border border-gray-200 py-1 opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all z-30">
               <div className="px-3 py-1.5 text-[10px] font-bold text-gray-500 uppercase tracking-wide">All Categories</div>
               <div className="relative group/new">
-                <button onClick={() => setView("catalog")}
+                <button onClick={() => openShop("", "newest")}
                   className="w-full flex items-center justify-between text-left px-3 py-1.5 text-xs font-bold border-b border-gray-100 mb-1 transition-colors hover:bg-[#E9F5EE]" style={{ color: "#17633D" }}>
-                  {DEPARTMENTS[0]} <ChevronRight className="w-3 h-3" />
+                  New Arrivals <ChevronRight className="w-3 h-3" />
                 </button>
-                <div className="bl-menu absolute top-0 left-full ml-0.5 w-56 max-h-96 overflow-y-auto bg-white text-gray-800 rounded shadow-2xl border border-gray-200 py-1 opacity-0 invisible group-hover/new:opacity-100 group-hover/new:visible transition-all z-40">
-                  {NEW_ARRIVALS_SUB.map((item) => (
-                    <button key={item} onClick={() => setView("catalog")}
-                      className="w-full text-left px-3 py-1.5 text-xs text-gray-700 hover:bg-[#E9F5EE] hover:text-[#17633D] transition-colors">
-                      {item}
-                    </button>
-                  ))}
-                </div>
               </div>
               <div className="max-h-80 overflow-y-auto">
-                {DEPARTMENTS.slice(1).map((dept) => (
-                  <button key={dept} onClick={() => setView("catalog")}
-                    className="w-full text-left px-3 py-1.5 text-xs text-gray-700 hover:bg-[#E9F5EE] hover:text-[#17633D] transition-colors">
-                    {dept}
+                {(categories as R[]).map(c => (
+                  <button key={String(c.id)} onClick={() => openShop(String(c.id))}
+                    className="w-full flex justify-between gap-2 text-left px-3 py-1.5 text-xs text-gray-700 hover:bg-[#E9F5EE] hover:text-[#17633D] transition-colors">
+                    {String(c.name)} <span className="text-gray-400">{Number(c.productCount ?? 0).toLocaleString()}</span>
                   </button>
                 ))}
               </div>
@@ -2832,13 +2841,13 @@ export function VinkMarketplace({ initialAction, initialProductId }: VinkMarketp
 
       {/* ── Tier 2: category strip ── */}
       <div className="bl-strip flex items-center gap-4 px-3 sm:px-4 py-1.5 flex-shrink-0 z-10 overflow-x-auto scrollbar-none" style={{ background: "#211C16" }}>
-        <NavIndicator watch={`${view}-${categories.length}-${role}`} />
-        <button onClick={() => setView("catalog")} aria-current={view === "catalog" ? "page" : undefined} className="flex items-center gap-1.5 text-white text-xs font-bold whitespace-nowrap hover:text-[#D4A54A] transition-colors">
+        <NavIndicator watch={`${view}-${shop.category}-${categories.length}-${role}`} />
+        <button onClick={() => openShop()} aria-current={view === "catalog" && !shop.category ? "page" : undefined} className="flex items-center gap-1.5 text-white text-xs font-bold whitespace-nowrap hover:text-[#D4A54A] transition-colors">
           <Menu className="w-4 h-4" /> All
         </button>
         <button onClick={() => setView("home")} aria-current={view === "home" ? "page" : undefined} className="text-white/85 text-xs font-medium whitespace-nowrap hover:text-white transition-colors">Home</button>
         {CATEGORY_QUICK_LINKS.map((c, i) => (
-          <button key={i} onClick={() => setView("catalog")} className="text-white/85 text-xs font-medium whitespace-nowrap hover:text-white transition-colors">
+          <button key={i} onClick={() => openShop(String(c.id))} aria-current={view === "catalog" && shop.category === String(c.id) ? "page" : undefined} className="text-white/85 text-xs font-medium whitespace-nowrap hover:text-white transition-colors">
             {String(c.name)}
           </button>
         ))}
@@ -2847,7 +2856,7 @@ export function VinkMarketplace({ initialAction, initialProductId }: VinkMarketp
             <button onClick={() => setView("morePlans")} aria-current={view === "morePlans" ? "page" : undefined} className="text-[#F5D48A] text-xs font-bold whitespace-nowrap hover:text-white transition-colors ml-auto">
               BallylifeMORE
             </button>
-            <button onClick={() => setView("catalog")} className="text-white/85 text-xs font-medium whitespace-nowrap hover:text-white transition-colors ml-3">
+            <button onClick={() => openShop()} className="text-white/85 text-xs font-medium whitespace-nowrap hover:text-white transition-colors ml-3">
               Today's Deals
             </button>
           </>
@@ -2867,8 +2876,10 @@ export function VinkMarketplace({ initialAction, initialProductId }: VinkMarketp
         <div key={view} className="bl-page flex-1 flex flex-col min-w-0 min-h-0">
           {view === "home" && (
             <HomeView
-              categories={categories} products={products} loading={initialLoading}
-              onCategory={() => setView("catalog")}
+              products={products} loading={initialLoading} feed={homeFeed}
+              onDepartment={id => openShop(id)} onNewest={() => openShop("", "newest")}
+              onMore={() => setView("morePlans")} onSell={() => handleFooterLink("Sell on Ballylife")}
+              onCategory={() => openShop()}
               onProduct={p => { setSelProductId(String(p.id)); setView("product"); }}
               onCart={handleAddToCart}
               wishlistIds={wishlistIds} onWishlist={handleWishlist}
@@ -2876,7 +2887,8 @@ export function VinkMarketplace({ initialAction, initialProductId }: VinkMarketp
             />
           )}
           {view === "catalog" && (
-            <CatalogView
+            <CatalogView key={shop.n} fromUrl={shop.n === 0}
+              initialCategory={shop.category} initialSort={shop.sort || undefined}
               categories={categories}
               onProduct={p => { setSelProductId(String(p.id)); setView("product"); }}
               onCart={handleAddToCart}

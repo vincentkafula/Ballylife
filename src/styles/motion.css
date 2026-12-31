@@ -89,7 +89,7 @@ html.motion .bl-hero-photo { animation: bl-photo 1200ms var(--ease-lux) backward
 html.motion .bl-aurora { animation: bl-aurora 18s ease-in-out infinite alternate; }
 @keyframes bl-aurora { from { transform: translate3d(-4%, -3%, 0) scale(1); } to { transform: translate3d(5%, 4%, 0) scale(1.14); } }
 .bl-dot { position: relative; overflow: hidden; }
-.bl-dot > i { position: absolute; inset: 0; border-radius: inherit; background: #1E7B4D; }
+.bl-dot > i { position: absolute; inset: 0; border-radius: inherit; background: var(--dot, #1E7B4D); }
 html.motion .bl-dot > i { transform-origin: left; animation: bl-fill 6s linear both; }
 .bl-hero[data-paused="true"] .bl-dot > i { animation-play-state: paused; }
 @keyframes bl-fill { from { transform: scaleX(0); } }
@@ -211,4 +211,16 @@ html.motion .bl-splash > i { transform-origin: left; animation: bl-sweep 1.3s va
 }
 @media (prefers-reduced-motion: reduce) {
   .bl-btn, .bl-card, .bl-indicator, .bl-logo { transition: none; }
+}
+
+/* ── Home showcase ──────────────────────────────────────────────────────── */
+.bl-tile { left: var(--ls); top: var(--ts); width: var(--ws); }
+@media (min-width: 1024px) { .bl-tile { left: var(--l); top: var(--t); width: var(--w); } }
+.bl-tile { rotate: var(--tilt, 0deg); box-shadow: 0 24px 44px -18px rgba(0, 0, 0, 0.55); transition: scale 420ms var(--ease-lux), rotate 420ms var(--ease-lux); }
+html.motion .bl-tile { animation: bl-tile 950ms var(--ease-lux) backwards; animation-delay: calc(var(--hd, 80ms) + var(--n) * 90ms); }
+@keyframes bl-tile { from { opacity: 0; translate: 0 46px; scale: 0.86; rotate: 0deg; } }
+@media (hover: hover) {
+  .bl-tile:hover { scale: 1.05; rotate: 0deg; }
+  .bl-shot img { transition: scale 700ms var(--ease-lux); }
+  html.motion .bl-shot:hover img, html.motion .group:hover > .bl-shot img { scale: 1.06; }
 }

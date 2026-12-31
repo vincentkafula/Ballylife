@@ -94,6 +94,13 @@ export interface CjSweepJob extends CjSyncJob {
 // ─── API exports ───────────────────────────────────────────────────────────────
 export const mktCategories = () => api<{ success: boolean; data: unknown[] }>("/api/marketplace/categories");
 
+export interface HomeDepartment { id: string; name: string; icon: string; productCount: number; products: Record<string, unknown>[] }
+export interface HomeFeed {
+  departments: HomeDepartment[]; newest: Record<string, unknown>[];
+  lowPrice: { maxZar: number; products: Record<string, unknown>[] }; priceDrops: Record<string, unknown>[];
+}
+export const mktHomeFeed = () => api<{ success: boolean; data: HomeFeed }>("/api/marketplace/home-feed");
+
 export const mktProducts = {
   list:    (p?: Record<string, string>) => api<{ success: boolean; data: unknown[]; meta: Record<string, unknown> }>(`/api/marketplace/products?${new URLSearchParams(p)}`),
   suggest: (q: string) => api<{ success: boolean; data: unknown[] }>(`/api/marketplace/products/search-suggest?q=${encodeURIComponent(q)}`),
