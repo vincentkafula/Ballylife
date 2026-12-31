@@ -346,7 +346,7 @@ const CREDIT_REWARDS_PAGE_HTML = String.raw`<!DOCTYPE html>
         <div class="report-box">
           <h3 id="help">Questions about the programme?</h3>
           <p>Our Help Centre is the fastest way to get an answer about your rewards, your account, or these terms.</p>
-          <a class="addr" href="#">Visit the Ballylife Help Centre</a>
+          <a class="addr" href="#" data-open="contact">Visit the Ballylife Help Centre</a>
         </div>
       </section>
 

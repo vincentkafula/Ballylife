@@ -310,13 +310,13 @@ function PromoBanner({ onShop }: { onShop: () => void }) {
         <div className="flex-1 min-w-0 flex items-center gap-[3%]">
           <div className="min-w-0">
             <span className="hidden xl:inline-flex items-center gap-1 rounded-full font-bold mb-[0.6%]" style={{ background: "rgba(255,122,80,0.18)", color: "#FF9D75", fontSize: "clamp(6px,0.85cqw,10px)", padding: "0.6% 2%" }}>
-              LIMITED-TIME
+              DOOR-TO-DOOR DELIVERY
             </span>
             <h3 className="font-serif text-white leading-none whitespace-nowrap" style={{ fontWeight: 700, fontSize: "clamp(13px, 3.4cqw, 30px)" }}>
               Live bold. Shop Ballylife in minutes.
             </h3>
-            <p className="mt-[0.8%] leading-snug truncate" style={{ color: "rgba(255,255,255,0.78)", fontSize: "clamp(8px, 1.15cqw, 13px)", maxWidth: "44ch" }}>
-              Ran out? Ran late? Ran out of excuses. We'll have it at your door before the kettle boils.
+            <p className="mt-[0.8%] leading-snug truncate" style={{ color: "rgba(255,255,255,0.78)", fontSize: "clamp(8px, 1.15cqw, 13px)", maxWidth: "72ch" }}>
+              Imported items reach you in {INTL_DELIVERY_WINDOW}.
             </p>
           </div>
           <button onClick={onShop} data-magnetic="" className="bl-btn shrink-0 rounded-full font-black tracking-wide whitespace-nowrap"
@@ -2607,6 +2607,13 @@ export function VinkMarketplace({ initialAction, initialProductId }: VinkMarketp
   // the general catch-all for "get in touch about this" -- rather than a
   // dead link, and duplicate labels (e.g. "Returns" appears in both the
   // Account and Help columns) always resolve to the same destination.
+  // "Visit the Help Centre" inside the standalone pages (they run in an iframe).
+  useEffect(() => {
+    const open = (e: MessageEvent) => { if (e.origin === window.location.origin && e.data === "ballylife:contact") setView("contactPage"); };
+    window.addEventListener("message", open);
+    return () => window.removeEventListener("message", open);
+  }, []);
+
   const handleFooterLink = (label: string) => {
     // Account
     if (label === "My Account" || label === "Invoices" || label === "Coupons" || label === "Personal Details") { gateOrPrompt("account"); return; }

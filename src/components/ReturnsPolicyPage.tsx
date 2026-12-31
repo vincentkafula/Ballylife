@@ -453,7 +453,7 @@ const RETURNS_PAGE_HTML = String.raw`<!DOCTYPE html>
         <div class="report-box">
           <h3 id="help">Ready to start a return?</h3>
           <p>Head to your orders in your Ballylife account, or get in touch if you have questions first.</p>
-          <a class="addr" href="#">Visit the Ballylife Help Centre</a>
+          <a class="addr" href="#" data-open="contact">Visit the Ballylife Help Centre</a>
         </div>
       </section>
 

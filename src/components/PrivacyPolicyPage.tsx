@@ -432,7 +432,7 @@ const PRIVACY_PAGE_HTML = String.raw`<!DOCTYPE html>
         <div class="report-box">
           <h3 id="help">Reach us through the Help Centre</h3>
           <p>Look for the Data &amp; Privacy section -- that routes your query to the right team.</p>
-          <a class="addr" href="#">Visit the Ballylife Help Centre</a>
+          <a class="addr" href="#" data-open="contact">Visit the Ballylife Help Centre</a>
         </div>
         <p>If we're not able to resolve things to your satisfaction, you're entitled to take your complaint to South Africa's Information Regulator, whose contact details are published at <a href="https://justice.gov.za/inforeg/" target="_blank" rel="noopener">justice.gov.za/inforeg</a>.</p>
       </section>

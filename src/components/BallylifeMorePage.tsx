@@ -522,7 +522,7 @@ const BALLYLIFEMORE_PAGE_HTML = String.raw`<!DOCTYPE html>
       <h3>Questions about your subscription?</h3>
       <p>Our support team can help with billing, benefits, or cancelling.</p>
     </div>
-    <a class="help-link" href="#">Visit the Help Centre</a>
+    <a class="help-link" href="#" data-open="contact">Visit the Help Centre</a>
   </div>
 </footer>
 

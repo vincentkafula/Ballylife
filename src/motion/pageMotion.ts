@@ -110,6 +110,7 @@ function pageLinks() {
     const a = ev.target instanceof Element ? ev.target.closest('a[href^="#"]') : null;
     if (!a || ev.metaKey || ev.ctrlKey) return;
     ev.preventDefault();
+    if (a.getAttribute("data-open") === "contact") { parent.postMessage("ballylife:contact", "*"); return; }
     const id = decodeURIComponent((a.getAttribute("href") ?? "").slice(1));
     const target = id ? document.getElementById(id) : null;
     if (!target) return;
