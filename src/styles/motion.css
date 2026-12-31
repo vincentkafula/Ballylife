@@ -224,3 +224,27 @@ html.motion .bl-tile { animation: bl-tile 950ms var(--ease-lux) backwards; anima
   .bl-shot img { transition: scale 700ms var(--ease-lux); }
   html.motion .bl-shot:hover img, html.motion .group:hover > .bl-shot img { scale: 1.06; }
 }
+
+/* ── Site footer ────────────────────────────────────────────────────────── */
+.bl-foot-title { position: relative; padding-bottom: 8px; }
+.bl-foot-title::after { content: ""; position: absolute; left: 0; bottom: 0; width: 28px; height: 2px; border-radius: 2px; background: linear-gradient(90deg, var(--gold), var(--gold-light)); transform-origin: left; transition: transform var(--t-mid) var(--ease-lux); }
+.bl-ulink { background: linear-gradient(currentColor, currentColor) 0 100% / 0 1px no-repeat; transition: background-size var(--t-mid) var(--ease-lux), color var(--t-fast) ease; }
+.bl-ulink:focus-visible { background-size: 100% 1px; }
+@media (hover: hover) {
+  .bl-ulink:hover { background-size: 100% 1px; }
+  .bl-foot:hover > .bl-foot-title::after { transform: scaleX(2); }
+  .bl-foot-social { transition: transform var(--t-mid) var(--ease-lux), box-shadow var(--t-mid) var(--ease-lux); }
+  html.motion .bl-foot-social:hover { transform: translateY(-4px) rotate(-6deg); box-shadow: 0 12px 20px -10px rgba(20, 17, 13, 0.55); }
+}
+html.motion .bl-foot[data-reveal]:not([data-shown]) .bl-foot-item { opacity: 0; }
+html.motion .bl-foot[data-shown] .bl-foot-item { animation: bl-foot-item 620ms var(--ease-lux) backwards; animation-delay: calc(var(--d, 0ms) + 120ms + var(--i) * 45ms); }
+@keyframes bl-foot-item { from { opacity: 0; translate: 0 14px; } }
+html.motion .bl-foot[data-shown] > .bl-foot-title::after { animation: bl-foot-line 800ms 200ms var(--ease-cine) backwards; }
+@keyframes bl-foot-line { from { transform: scaleX(0); } }
+
+/* ── Order tracking ─────────────────────────────────────────────────────── */
+html.motion .bl-step { animation: bl-card 600ms var(--ease-lux) backwards; animation-delay: calc(var(--i) * 130ms); }
+html.motion .bl-step[data-active] > :first-child { animation: bl-ping 1.8s ease-out infinite; }
+@keyframes bl-ping { from { box-shadow: 0 0 0 0 rgba(184, 134, 46, 0.55); } to { box-shadow: 0 0 0 14px rgba(184, 134, 46, 0); } }
+.bl-field { transition: box-shadow var(--t-mid) var(--ease-lux), border-color var(--t-fast) ease; }
+.bl-field:focus { outline: none; border-color: var(--gold); box-shadow: 0 0 0 3px rgba(212, 165, 74, 0.35); }

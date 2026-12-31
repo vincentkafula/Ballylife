@@ -449,7 +449,7 @@ const CONTACT_PAGE_HTML = String.raw`<!DOCTYPE html>
           <small>Together for a brighter future</small>
         </div>
       </div>
-      <div class="bl-footer-copy">(c) 2025 Ballylife. All rights reserved.</div>
+      <div class="bl-footer-copy">&copy; Ballylife is a division of Vink Group (Pty) Ltd Reg. No. 2018/079316/07</div>
       <div class="bl-social">
         <a href="#" aria-label="Facebook"><svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M13 22v-8h3l1-4h-4V7c0-1.1.3-2 2-2h2V1.2C16.6 1 15.3 1 14 1c-3 0-5 1.8-5 5v3H6v4h3v8h4z"/></svg></a>
         <a href="#" aria-label="X"><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M3 2h4.5l4 5.5L16 2h5l-7 8.7L21.5 22H17l-4.4-6-5 6H3l7.4-9L3 2z"/></svg></a>

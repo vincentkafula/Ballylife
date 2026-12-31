@@ -1,4 +1,5 @@
-import { BrandLogo } from "./BrandLogo";
+import type { CSSProperties } from "react";
+import { ShiningLogo } from "../motion/Motion";
 
 const BG      = "#F5F6F8";
 const HEADING = "#211C16";
@@ -81,17 +82,16 @@ const APP_BADGES = [
 
 function LinkColumn({ title, links, onLinkClick }: { title: string; links: string[]; onLinkClick: (label: string) => void }) {
   return (
-    <div data-reveal="">
-      <p style={{ color: HEADING, fontSize: 16, fontFamily: "'Fraunces', serif", fontWeight: 600, marginBottom: 14 }}>{title}</p>
+    <div data-reveal="" className="bl-foot">
+      <p className="bl-foot-title" style={{ color: HEADING, fontSize: 16, fontFamily: "'Fraunces', serif", fontWeight: 600, marginBottom: 14 }}>{title}</p>
       <ul style={{ listStyle: "none", margin: 0, padding: 0, display: "flex", flexDirection: "column", gap: 11 }}>
-        {links.map((l) => (
-          <li key={l}>
+        {links.map((l, i) => (
+          <li key={l} className="bl-foot-item" style={{ "--i": i } as CSSProperties}>
             <a
+              className="bl-ulink"
               href="#"
               onClick={(e) => { e.preventDefault(); onLinkClick(l); }}
               style={{ color: LINK, fontSize: 14, lineHeight: "19px", textDecoration: "none" }}
-              onMouseEnter={(e) => { (e.target as HTMLAnchorElement).style.textDecoration = "underline"; }}
-              onMouseLeave={(e) => { (e.target as HTMLAnchorElement).style.textDecoration = "none"; }}
             >
               {l}
             </a>
@@ -112,7 +112,7 @@ export function Footer({ onLinkClick }: { onLinkClick?: (label: string) => void 
   });
 
   return (
-    <footer style={{ background: BG, fontFamily: "'Inter','Roboto',sans-serif", borderTop: "1px solid #E8E4DA" }}>
+    <footer className="bl-footer" style={{ background: BG, fontFamily: "'Inter','Roboto',sans-serif", borderTop: "1px solid #E8E4DA" }}>
       <div style={{ maxWidth: 1200, margin: "0 auto", padding: "48px 40px 32px" }}>
 
         {/* Link columns */}
@@ -123,16 +123,17 @@ export function Footer({ onLinkClick }: { onLinkClick?: (label: string) => void 
         </div>
 
         {/* Apps + social */}
-        <div data-reveal="" style={{ display: "flex", flexWrap: "wrap", gap: "32px 64px", marginBottom: 32 }}>
+        <div data-reveal="" className="bl-foot" style={{ display: "flex", flexWrap: "wrap", gap: "32px 64px", marginBottom: 32 }}>
           <div>
             <p style={{ color: HEADING, fontSize: 16, fontFamily: "'Fraunces', serif", fontWeight: 600, marginBottom: 14 }}>Download Our Apps</p>
             <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
-              {APP_BADGES.map((a) => (
-                <div key={a.store} style={{
+              {APP_BADGES.map((a, i) => (
+                <div key={a.store} className="bl-foot-item" style={{
+                  "--i": i + 1,
                   display: "flex", alignItems: "center", gap: 8,
                   background: "#000", borderRadius: 8, padding: "7px 14px",
                   opacity: 0.85, cursor: "default",
-                }}>
+                } as CSSProperties}>
                   <span style={{ color: "#fff", fontSize: 9, lineHeight: 1.3 }}>
                     {a.cta}<br /><strong style={{ fontSize: 13 }}>{a.brand}</strong>
                   </span>
@@ -144,10 +145,10 @@ export function Footer({ onLinkClick }: { onLinkClick?: (label: string) => void 
           <div>
             <p style={{ color: HEADING, fontSize: 16, fontFamily: "'Fraunces', serif", fontWeight: 600, marginBottom: 14 }}>Follow Us</p>
             <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
-              {SOCIALS.map((s) => (
+              {SOCIALS.map((s, i) => (
                 <a key={s.label} href={s.href} title={`Ballylife on ${s.label}`} aria-label={`Ballylife on ${s.label}`}
-                  target="_blank" rel="noopener noreferrer"
-                  style={{ width: 32, height: 32, borderRadius: "50%", background: s.bg, display: "flex", alignItems: "center", justifyContent: "center" }}
+                  target="_blank" rel="noopener noreferrer" className="bl-foot-item bl-foot-social"
+                  style={{ "--i": i + 3, width: 32, height: 32, borderRadius: "50%", background: s.bg, display: "flex", alignItems: "center", justifyContent: "center" } as CSSProperties}
                 >
                   {s.icon}
                 </a>
@@ -157,13 +158,11 @@ export function Footer({ onLinkClick }: { onLinkClick?: (label: string) => void 
         </div>
 
         {/* Category links */}
-        <div style={{ borderTop: "1px solid #E8E4DA", paddingTop: 20 }}>
+        <div data-reveal="" style={{ borderTop: "1px solid #E8E4DA", paddingTop: 20 }}>
           <p style={{ fontSize: 13, lineHeight: "26px" }}>
             {CATEGORY_LINKS.map((c, i) => (
               <span key={c}>
-                <a href="#" onClick={(e) => { e.preventDefault(); handleLinkClick(c); }} style={{ color: LINK, textDecoration: "none" }}
-                  onMouseEnter={(e) => { (e.target as HTMLAnchorElement).style.textDecoration = "underline"; }}
-                  onMouseLeave={(e) => { (e.target as HTMLAnchorElement).style.textDecoration = "none"; }}
+                <a href="#" className="bl-ulink" onClick={(e) => { e.preventDefault(); handleLinkClick(c); }} style={{ color: LINK, textDecoration: "none" }}
                 >
                   {c}
                 </a>
@@ -176,14 +175,14 @@ export function Footer({ onLinkClick }: { onLinkClick?: (label: string) => void 
 
       {/* Bottom bar */}
       <div style={{ background: BAR_BLUE }}>
-        <div style={{ maxWidth: 1200, margin: "0 auto", padding: "16px 40px", display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 12 }}>
+        <div data-reveal="" className="bl-foot" style={{ maxWidth: 1200, margin: "0 auto", padding: "16px 40px", display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 12 }}>
           <div style={{ display: "flex", alignItems: "center", gap: 14, flexWrap: "wrap" }}>
-            {PAYMENT_BADGES.map((p) => (
-              <span key={p} style={{ color: "#fff", fontSize: 12, fontWeight: 700, opacity: 0.92, whiteSpace: "nowrap" }}>{p}</span>
+            {PAYMENT_BADGES.map((p, i) => (
+              <span key={p} className="bl-foot-item" style={{ "--i": i, color: "#fff", fontSize: 12, fontWeight: 700, opacity: 0.92, whiteSpace: "nowrap" } as CSSProperties}>{p}</span>
             ))}
           </div>
           <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-            <BrandLogo alt="" style={{ height: 44, width: "auto" }} />
+            <ShiningLogo className="h-11 w-auto" />
             <span style={{ color: "rgba(255,255,255,0.85)", fontSize: 12 }}>© Ballylife is a division of Vink Group (Pty) Ltd Reg. No. 2018/079316/07</span>
           </div>
         </div>
