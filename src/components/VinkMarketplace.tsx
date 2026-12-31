@@ -297,8 +297,8 @@ function PromoBanner({ onShop }: { onShop: () => void }) {
 
       <div className="relative h-full flex items-center gap-[2.5%] px-[3%]">
         {/* Logo mark */}
-        <div className="hidden sm:flex flex-col items-start shrink-0" style={{ maxWidth: "14%" }}>
-          <BrandLogo alt="" className="shrink-0" style={{ height: "7cqw", width: "auto" }} />
+        <div className="hidden sm:flex flex-col items-start shrink-0">
+          <BrandLogo alt="" className="shrink-0" style={{ height: "5cqw", width: "auto" }} />
         </div>
 
         {/* Headline */}
@@ -2626,7 +2626,7 @@ export function VinkMarketplace({ initialAction, initialProductId }: VinkMarketp
           onClick={() => { setView("home"); }}
           className="flex items-center px-2 py-1 rounded shrink-0 hover:opacity-90 transition-opacity order-1 sm:order-none"
         >
-          <BrandLogo className="h-14 sm:h-16 lg:h-[76px] w-auto shrink-0" />
+          <BrandLogo className="h-11 sm:h-12 lg:h-16 w-auto shrink-0" />
         </button>
 
         <div className="relative shrink-0 order-4 basis-full sm:basis-auto sm:order-none" ref={countryMenuRef}>

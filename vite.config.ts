@@ -23,7 +23,7 @@ export default defineConfig(({ mode }) => {
           description: "A growing multi-vendor online marketplace serving South Africa and expanding across Africa.",
           categories: ['shopping'],
           theme_color: '#1E7B4D',      // status bar: same green as the site header
-          background_color: '#01360D', // splash: the icon's own edge green, so the icon has no visible box around it
+          background_color: '#FFFFFF', // splash: the icon's own white background, so the icon has no visible box around it
           display: 'standalone',
           orientation: 'portrait',
           start_url: '/',
