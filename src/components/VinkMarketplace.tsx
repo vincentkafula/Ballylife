@@ -644,7 +644,7 @@ function HomeView({ products, loading, feed, onDepartment, onNewest, onMore, onS
 }) {
   const featured = products.filter(p => p.isFeatured);
   const departments = distinctDepartments(feed?.departments ?? departmentsFrom(products));
-  const topPicks = products.filter(p => !NOT_ON_HOME.test(String(p.name))).slice(0, 78);
+  const topPicks = feed?.explore?.length ? feed.explore : products.filter(p => !NOT_ON_HOME.test(String(p.name))).slice(0, 78);
   const sellers = Array.from(new Set(products.map(p => p.sellerName as string))).slice(0, 6);
   const brands = Array.from(new Set(products.map(p => p.brand as string))).filter(Boolean).slice(0, 8);
   const otherBrands = brands.filter(b => b.trim().toLowerCase() !== "ballylife");
@@ -693,7 +693,7 @@ function HomeView({ products, loading, feed, onDepartment, onNewest, onMore, onS
       {(feed?.priceDrops.length ?? 0) >= 6 && <Shelf title="Price drops" products={feed!.priceDrops} onProduct={onProduct} onMore={onCategory} />}
       <DuoBanners onMore={onMore} onSell={onSell} />
       {departments.slice(0, 3).map(d => (
-        <Shelf key={d.id} title={`Popular in ${departmentName(d.name)}`} products={d.products.slice(4)} onProduct={onProduct} onMore={() => onDepartment(d.id)} />
+        <Shelf key={d.id} title={`More in ${departmentName(d.name)}`} products={d.products.slice(4)} onProduct={onProduct} onMore={() => onDepartment(d.id)} />
       ))}
 
       {/* ── Featured Brands ── */}

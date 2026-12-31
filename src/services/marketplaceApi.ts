@@ -98,6 +98,7 @@ export interface HomeDepartment { id: string; name: string; icon: string; produc
 export interface HomeFeed {
   departments: HomeDepartment[]; newest: Record<string, unknown>[];
   lowPrice: { maxZar: number; products: Record<string, unknown>[] }; priceDrops: Record<string, unknown>[];
+  explore?: Record<string, unknown>[];
 }
 export const mktHomeFeed = () => api<{ success: boolean; data: HomeFeed }>("/api/marketplace/home-feed");
 
